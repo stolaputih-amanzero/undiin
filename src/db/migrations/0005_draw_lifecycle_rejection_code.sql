@@ -1,0 +1,1 @@
+ALTER TABLE "draws" ADD COLUMN "rejection_code" varchar(64);

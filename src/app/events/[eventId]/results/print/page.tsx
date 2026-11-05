@@ -1,0 +1,152 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { auth } from "@/auth";
+import { notFound, redirect } from "next/navigation";
+import { getCanonicalEventResults } from "@/features/events/results-export";
+import { PrintResultsButton } from "@/features/events/print-results-button";
+import { isUserRole } from "@/lib/auth/roles";
+
+type Props = {
+  params: Promise<{ eventId: string }>;
+};
+
+const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function formatDate(date: Date | null) {
+  if (!date) return "Tidak ditentukan";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+function formatDateTime(date: Date | null) {
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+export const dynamic = "force-dynamic";
+
+export default async function PrintableEventResultsPage({ params }: Props) {
+  const session = await auth();
+  if (!session?.user?.id || !isUserRole(session.user.role)) {
+    redirect("/login");
+  }
+
+  const { eventId } = await params;
+  if (!uuidPattern.test(eventId)) notFound();
+
+  const data = await getCanonicalEventResults(eventId);
+  if (!data) notFound();
+
+  return (
+    <main className="official-results-page">
+      <div className="official-results-actions">
+        <Link className="back-link" href={`/events/${eventId}/results`}>
+          <ArrowLeft size={15} /> Kembali ke hasil acara
+        </Link>
+        {(data.event.status === "COMPLETED" ||
+          data.event.status === "ARCHIVED") && <PrintResultsButton />}
+      </div>
+
+      {data.event.status === "COMPLETED" || data.event.status === "ARCHIVED" ? (
+        <>
+          <header className="official-results-header">
+            <p className="eyebrow">DOKUMEN RESMI</p>
+            <h1>HASIL UNDIAN BERHADIAH</h1>
+            <dl className="official-results-meta">
+              <div>
+                <dt>Nama Acara</dt>
+                <dd>{data.event.title}</dd>
+              </div>
+              <div>
+                <dt>Tanggal Acara</dt>
+                <dd>{formatDate(data.event.eventAt)}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  {data.event.status === "ARCHIVED"
+                    ? "ARCHIVED · HASIL COMPLETED"
+                    : "COMPLETED"}
+                </dd>
+              </div>
+            </dl>
+          </header>
+
+          <section className="official-results-section">
+            <h2>RINGKASAN</h2>
+            <dl className="official-results-summary">
+              <div>
+                <dt>Total hadiah</dt>
+                <dd>{data.summary.totalPrizes}</dd>
+              </div>
+              <div>
+                <dt>Total slot</dt>
+                <dd>{data.summary.totalSlots}</dd>
+              </div>
+              <div>
+                <dt>Total pemenang</dt>
+                <dd>{data.summary.totalWinners}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="official-results-section">
+            <h2>DAFTAR PEMENANG</h2>
+            <div className="official-results-table-wrap">
+              <table className="official-results-table">
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Hadiah</th>
+                    <th>Slot</th>
+                    <th>Nomor Kupon</th>
+                    <th>Nama</th>
+                    <th>Strategi</th>
+                    <th>Waktu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.winners.length > 0 ? (
+                    data.winners.map((winner, index) => (
+                      <tr key={`${winner.couponNumber}-${index}`}>
+                        <td>{index + 1}</td>
+                        <td>{winner.prize}</td>
+                        <td>{winner.slot ?? "—"}</td>
+                        <td>{winner.couponNumber}</td>
+                        <td>{winner.participant || "—"}</td>
+                        <td>{winner.strategy}</td>
+                        <td>{formatDateTime(winner.finalizedAt)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={7}>Tidak ada pemenang final.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="official-results-footer">
+            Dokumen ini dihasilkan dari hasil final sistem.
+          </footer>
+        </>
+      ) : (
+        <section className="official-results-unavailable">
+          <h1>Laporan resmi belum tersedia</h1>
+          <p>
+            Cetak atau simpan PDF hanya tersedia setelah acara berstatus
+            COMPLETED.
+          </p>
+        </section>
+      )}
+    </main>
+  );
+}

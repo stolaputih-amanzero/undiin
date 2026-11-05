@@ -1,0 +1,357 @@
+import Link from "next/link";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Gift,
+  Shuffle,
+  Settings2,
+  Ticket,
+} from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { LockEventForm } from "@/features/events/lock-event-form";
+import { getEventReadiness } from "@/features/events/readiness";
+import {
+  couponImports,
+  coupons,
+  eventConfigs,
+  events,
+  prizes,
+  prizeSlots,
+} from "@/db/schema";
+import { db } from "@/lib/db";
+
+type Props = {
+  params: Promise<{ eventId: string }>;
+};
+
+export default async function EventOverviewPage({ params }: Props) {
+  const { eventId } = await params;
+
+  if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
+    notFound();
+  }
+
+  const [
+    eventRows,
+    configRows,
+    couponRows,
+    prizeRows,
+    activeCouponRows,
+    unresolvedImportRows,
+    activePrizeRows,
+    unassignedCouponRows,
+    activeBlocks,
+  ] = await Promise.all([
+    db.select().from(events).where(eq(events.id, eventId)).limit(1),
+    db
+      .select()
+      .from(eventConfigs)
+      .where(eq(eventConfigs.eventId, eventId))
+      .limit(1),
+    db
+      .select({ total: count() })
+      .from(coupons)
+      .where(eq(coupons.eventId, eventId)),
+    db
+      .select()
+      .from(prizes)
+      .where(eq(prizes.eventId, eventId))
+      .orderBy(desc(prizes.drawOrder)),
+    db
+      .select({ total: count() })
+      .from(coupons)
+      .where(and(eq(coupons.eventId, eventId), eq(coupons.status, "ACTIVE"))),
+    db
+      .select({ total: count() })
+      .from(couponImports)
+      .where(
+        and(
+          eq(couponImports.eventId, eventId),
+          inArray(couponImports.status, [
+            "PENDING",
+            "VALIDATING",
+            "VALID",
+            "INVALID",
+          ]),
+        ),
+      ),
+    db
+      .select({
+        drawOrder: prizes.drawOrder,
+        category: prizes.category,
+        tier: prizes.tier,
+        quantity: prizes.quantity,
+        slotCount: count(prizeSlots.id),
+      })
+      .from(prizes)
+      .leftJoin(prizeSlots, eq(prizeSlots.prizeId, prizes.id))
+      .where(and(eq(prizes.eventId, eventId), eq(prizes.status, "ACTIVE")))
+      .groupBy(prizes.id),
+    db
+      .select({ total: count() })
+      .from(coupons)
+      .where(
+        and(
+          eq(coupons.eventId, eventId),
+          eq(coupons.status, "ACTIVE"),
+          sql`(${coupons.blockKey} is null or btrim(${coupons.blockKey}) = '')`,
+        ),
+      ),
+    db
+      .selectDistinct({ blockKey: coupons.blockKey })
+      .from(coupons)
+      .where(
+        and(
+          eq(coupons.eventId, eventId),
+          eq(coupons.status, "ACTIVE"),
+          sql`${coupons.blockKey} is not null and btrim(${coupons.blockKey}) <> ''`,
+        ),
+      ),
+  ]);
+  const [event] = eventRows;
+  const [config] = configRows;
+
+  if (!event) {
+    notFound();
+  }
+
+  const editable = event.status === "DRAFT" || event.status === "READY";
+  const readiness = getEventReadiness({
+    title: event.title,
+    couponCount: activeCouponRows[0]?.total ?? 0,
+    unresolvedImportCount: unresolvedImportRows[0]?.total ?? 0,
+    activePrizeOrders: activePrizeRows,
+    unassignedCouponCount: unassignedCouponRows[0]?.total ?? 0,
+    activeBlockCount: activeBlocks.length,
+    allowRepeatWinner: config?.allowRepeatWinner,
+    drawStrategy: config?.drawStrategy,
+    blockStrategy: config?.blockStrategy,
+  });
+  const drawStrategyLabel =
+    config?.drawStrategy === "HYBRID"
+      ? "Hybrid · Pemerataan blok (khusus Hiburan)"
+      : config?.drawStrategy === "RANDOM"
+        ? "Random"
+        : "Belum dikonfigurasi";
+  const readinessStatusLabel =
+    event.status === "LOCKED" || event.status === "RUNNING"
+      ? "Terkunci"
+      : editable
+        ? readiness.isReady
+          ? "Siap dikunci"
+          : "Belum siap"
+        : "Tidak dapat dikunci";
+  const readinessStatusClass =
+    readiness.isReady || event.status === "LOCKED" || event.status === "RUNNING"
+      ? "ready"
+      : "pending";
+  const statusLabel =
+    event.status === "RUNNING"
+      ? "Berlangsung"
+      : event.status === "READY"
+        ? "Siap dimulai"
+        : event.status === "LOCKED"
+          ? "Dikunci"
+          : event.status === "COMPLETED"
+            ? "Selesai"
+            : event.status === "ARCHIVED"
+              ? "Diarsipkan"
+              : "Draft";
+  const eventDate = event.eventAt
+    ? new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "full",
+        timeStyle: "short",
+        timeZone: "Asia/Jakarta",
+      }).format(event.eventAt)
+    : "Belum ditentukan";
+
+  return (
+    <AppShell>
+      <div className="back-link-wrap">
+        <Link className="back-link" href="/events">
+          <ArrowLeft size={15} /> Semua acara
+        </Link>
+      </div>
+      <div className="page-heading event-detail-heading">
+        <div>
+          <p className="eyebrow">RINGKASAN ACARA</p>
+          <h1>{event.title}</h1>
+          <p className="page-description">{event.description || "—"}</p>
+        </div>
+        <div className="event-heading-actions">
+          <span className={`status-pill status-${event.status.toLowerCase()}`}>
+            <span />
+            {statusLabel}
+          </span>
+          {editable && (
+            <Link
+              className="button button-quiet"
+              href={`/events/${event.id}/settings`}
+            >
+              <Settings2 size={16} /> Pengaturan
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <section className="panel event-readiness-card">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">PREFLIGHT</p>
+            <h2>Kesiapan acara</h2>
+          </div>
+          <span className={`readiness-status ${readinessStatusClass}`}>
+            {readinessStatusLabel}
+          </span>
+        </div>
+        <ul className="readiness-checklist">
+          {readiness.checks.map((check) => (
+            <li key={check.label}>
+              <span
+                aria-label={check.ready ? "Selesai" : "Belum"}
+                className={`readiness-check ${check.ready ? "complete" : ""}`}
+              >
+                {check.ready ? "✓" : "!"}
+              </span>
+              <span>
+                <strong>{check.label}</strong>
+                <small>{check.detail}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {editable && (
+          <LockEventForm canLock={readiness.isReady} eventId={event.id} />
+        )}
+        {!editable && (
+          <p className="event-locked-note">
+            Konfigurasi dan kebijakan acara tidak dapat diubah pada status ini.
+          </p>
+        )}
+      </section>
+      <div className="event-detail-grid">
+        <section className="panel event-summary-card">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">INFORMASI</p>
+              <h2>Ringkasan acara</h2>
+            </div>
+            <span className="readiness-score">
+              v{config?.configVersion ?? 1}
+            </span>
+          </div>
+          <p className="event-description">
+            {event.description || "Belum ada deskripsi acara."}
+          </p>
+          <div className="summary-facts">
+            <div>
+              <CalendarDays size={17} />
+              <span>
+                <small>Tanggal acara</small>
+                <strong>{eventDate}</strong>
+              </span>
+            </div>
+            <div>
+              <Ticket size={17} />
+              <span>
+                <small>Jumlah kupon</small>
+                <strong>{couponRows[0]?.total ?? 0} kupon</strong>
+              </span>
+            </div>
+            <div>
+              <Gift size={17} />
+              <span>
+                <small>Hadiah terkonfigurasi</small>
+                <strong>{prizeRows.length} hadiah</strong>
+              </span>
+            </div>
+            <div>
+              <span className="event-policy-icon">↻</span>
+              <span>
+                <small>Kebijakan pemenang</small>
+                <strong>
+                  {config?.allowRepeatWinner
+                    ? "Boleh menang ulang"
+                    : "Tidak boleh menang ulang"}
+                </strong>
+              </span>
+            </div>
+            <div>
+              <Shuffle size={17} />
+              <span>
+                <small>Strategi undian</small>
+                <strong>{drawStrategyLabel}</strong>
+              </span>
+            </div>
+          </div>
+          <div className="summary-actions">
+            <Link
+              className="button button-quiet"
+              href={`/events/${event.id}/prizes`}
+            >
+              Kelola hadiah <ArrowRight size={16} />
+            </Link>
+            <Link
+              className="button button-quiet"
+              href={`/events/${event.id}/coupons`}
+            >
+              Kelola kupon <ArrowRight size={16} />
+            </Link>
+            <Link
+              className="button button-quiet"
+              href={`/events/${event.id}/results`}
+            >
+              Hasil & penutupan <ArrowRight size={16} />
+            </Link>
+            {editable ? (
+              <Link
+                className="button button-primary"
+                href={`/events/${event.id}/settings`}
+              >
+                Lengkapi pengaturan <ArrowRight size={16} />
+              </Link>
+            ) : (
+              <span className="event-locked-note">
+                Konfigurasi tidak dapat diubah pada status ini.
+              </span>
+            )}
+          </div>
+        </section>
+
+        <section className="panel event-prizes-card">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">KONFIGURASI HADIAH</p>
+              <h2>Hadiah acara</h2>
+            </div>
+            <span className="readiness-score">{prizeRows.length}</span>
+          </div>
+          {prizeRows.length > 0 ? (
+            <div className="detail-prize-list">
+              {prizeRows.map((prize) => (
+                <div className="detail-prize-row" key={prize.id}>
+                  <span className="detail-prize-icon">
+                    <Gift size={16} />
+                  </span>
+                  <span>
+                    <strong>{prize.name}</strong>
+                    <small>
+                      {prize.category || "Hadiah"} · Tier {prize.tier} · Urutan{" "}
+                      {prize.drawOrder}
+                    </small>
+                  </span>
+                  <b>×{prize.quantity} slot</b>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="event-description">Hadiah belum ditambahkan.</p>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}

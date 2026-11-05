@@ -1,0 +1,68 @@
+services:
+  # =========================================================
+  # NEXT.JS APPLICATION
+  # =========================================================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      NODE_ENV: production
+
+      # Di dalam Docker network, gunakan nama service "db"
+      # dan port internal PostgreSQL 5432.
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/kupon_undian
+
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_URL: ${AUTH_URL:?Set AUTH_URL in your environment}
+
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in your environment}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # =========================================================
+  # POSTGRESQL DATABASE
+  # =========================================================
+  db:
+    image: postgres:17-alpine
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: kupon_undian
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+
+    # PostgreSQL tersedia dari Windows hanya melalui localhost.
+    #
+    # Windows / Drizzle / pgAdmin:
+    #   localhost:15432
+    #
+    # Docker internal:
+    #   db:5432
+    ports:
+      - "127.0.0.1:15432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kupon_undian"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+# ===========================================================
+# PERSISTENT VOLUMES
+# ===========================================================
+volumes:
+  postgres_data:
