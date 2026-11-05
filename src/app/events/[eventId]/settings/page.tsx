@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { EventSubnav } from "@/components/event-subnav";
 import { AnimationSettingsForm } from "@/features/events/animation-settings-form";
 import { DrawStrategyForm } from "@/features/events/draw-strategy-form";
 import { EventForm } from "@/features/events/event-form";
@@ -76,6 +77,9 @@ export default async function EventSettingsPage({ params }: Props) {
           </p>
         </div>
       </div>
+
+      <EventSubnav active="settings" eventId={event.id} status={event.status} />
+
       <section
         className="panel event-settings-panel strategy-settings-panel"
         id="strategi-undian"

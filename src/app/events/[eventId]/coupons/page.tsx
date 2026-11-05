@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, or, inArray } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { EventSubnav } from "@/components/event-subnav";
 import { CouponImportPanel } from "@/features/coupons/coupon-import-panel";
 import { CouponStatusControl } from "@/features/coupons/coupon-status-control";
 import { requireRole } from "@/lib/auth/require-role";
@@ -136,6 +137,8 @@ export default async function EventCouponsPage({
           </p>
         </div>
       </div>
+
+      <EventSubnav active="coupons" eventId={event.id} status={event.status} />
 
       <section className="panel coupon-import-panel">
         <div className="panel-heading">

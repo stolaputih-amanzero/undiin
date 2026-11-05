@@ -3,6 +3,7 @@ import { asc, count, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Gift } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { EventSubnav } from "@/components/event-subnav";
 import { PrizeEditor } from "@/features/prizes/prize-management";
 import { events, prizes, prizeSlots } from "@/db/schema";
 import { db } from "@/lib/db";
@@ -70,6 +71,8 @@ export default async function EventPrizesPage({ params }: Props) {
         </div>
         <span className="readiness-score">{totalActiveSlots} slot aktif</span>
       </div>
+
+      <EventSubnav active="prizes" eventId={event.id} status={event.status} />
 
       {canEdit && (
         <section className="panel prize-create-panel">

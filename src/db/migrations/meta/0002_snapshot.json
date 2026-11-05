@@ -120,12 +120,8 @@
           "name": "audit_logs_event_id_events_id_fk",
           "tableFrom": "audit_logs",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -318,12 +314,8 @@
           "name": "coupon_imports_event_id_events_id_fk",
           "tableFrom": "coupon_imports",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -492,12 +484,8 @@
           "name": "coupons_event_id_events_id_fk",
           "tableFrom": "coupons",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -505,12 +493,8 @@
           "name": "coupons_source_import_id_coupon_imports_id_fk",
           "tableFrom": "coupons",
           "tableTo": "coupon_imports",
-          "columnsFrom": [
-            "source_import_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_import_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -600,12 +584,8 @@
           "name": "draw_sessions_event_id_events_id_fk",
           "tableFrom": "draw_sessions",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -771,12 +751,8 @@
           "name": "draws_session_id_draw_sessions_id_fk",
           "tableFrom": "draws",
           "tableTo": "draw_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -784,12 +760,8 @@
           "name": "draws_prize_id_prizes_id_fk",
           "tableFrom": "draws",
           "tableTo": "prizes",
-          "columnsFrom": [
-            "prize_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prize_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -797,12 +769,8 @@
           "name": "draws_coupon_id_coupons_id_fk",
           "tableFrom": "draws",
           "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["coupon_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -812,9 +780,7 @@
         "draws_idempotency_key_unique": {
           "name": "draws_idempotency_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "idempotency_key"
-          ]
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -915,12 +881,8 @@
           "name": "event_configs_event_id_events_id_fk",
           "tableFrom": "event_configs",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1149,12 +1111,8 @@
           "name": "prizes_event_id_events_id_fk",
           "tableFrom": "prizes",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1381,12 +1339,8 @@
           "name": "winners_event_id_events_id_fk",
           "tableFrom": "winners",
           "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1394,12 +1348,8 @@
           "name": "winners_draw_id_draws_id_fk",
           "tableFrom": "winners",
           "tableTo": "draws",
-          "columnsFrom": [
-            "draw_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["draw_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1407,12 +1357,8 @@
           "name": "winners_coupon_id_coupons_id_fk",
           "tableFrom": "winners",
           "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["coupon_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1420,12 +1366,8 @@
           "name": "winners_prize_id_prizes_id_fk",
           "tableFrom": "winners",
           "tableTo": "prizes",
-          "columnsFrom": [
-            "prize_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prize_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1453,20 +1395,12 @@
     "public.coupon_status": {
       "name": "coupon_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "INACTIVE",
-        "DISQUALIFIED"
-      ]
+      "values": ["ACTIVE", "INACTIVE", "DISQUALIFIED"]
     },
     "public.draw_session_status": {
       "name": "draw_session_status",
       "schema": "public",
-      "values": [
-        "OPEN",
-        "CLOSED",
-        "ABORTED"
-      ]
+      "values": ["OPEN", "CLOSED", "ABORTED"]
     },
     "public.draw_status": {
       "name": "draw_status",
@@ -1483,50 +1417,27 @@
     "public.draw_strategy": {
       "name": "draw_strategy",
       "schema": "public",
-      "values": [
-        "RANDOM",
-        "HYBRID"
-      ]
+      "values": ["RANDOM", "HYBRID"]
     },
     "public.event_status": {
       "name": "event_status",
       "schema": "public",
-      "values": [
-        "DRAFT",
-        "READY",
-        "LOCKED",
-        "RUNNING",
-        "COMPLETED",
-        "ARCHIVED"
-      ]
+      "values": ["DRAFT", "READY", "LOCKED", "RUNNING", "COMPLETED", "ARCHIVED"]
     },
     "public.prize_status": {
       "name": "prize_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "INACTIVE",
-        "COMPLETED"
-      ]
+      "values": ["ACTIVE", "INACTIVE", "COMPLETED"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "SUPER_ADMIN",
-        "ADMIN",
-        "OPERATOR",
-        "AUDITOR",
-        "VIEWER"
-      ]
+      "values": ["SUPER_ADMIN", "ADMIN", "OPERATOR", "AUDITOR", "VIEWER"]
     },
     "public.winner_status": {
       "name": "winner_status",
       "schema": "public",
-      "values": [
-        "CONFIRMED",
-        "VOID"
-      ]
+      "values": ["CONFIRMED", "VOID"]
     }
   },
   "schemas": {},

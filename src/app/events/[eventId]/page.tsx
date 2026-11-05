@@ -11,6 +11,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { EventSubnav } from "@/components/event-subnav";
 import { LockEventForm } from "@/features/events/lock-event-form";
 import { getEventReadiness } from "@/features/events/readiness";
 import {
@@ -196,6 +197,8 @@ export default async function EventOverviewPage({ params }: Props) {
           )}
         </div>
       </div>
+
+      <EventSubnav active="overview" eventId={event.id} status={event.status} />
 
       <section className="panel event-readiness-card">
         <div className="panel-heading">

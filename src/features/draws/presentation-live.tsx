@@ -1,7 +1,15 @@
 "use client";
 
-import { Maximize, Minimize, Sparkles } from "lucide-react";
+import {
+  Award,
+  Maximize,
+  Minimize,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { RollingReveal } from "./rolling-reveal";
 import type { getEventForPresentation } from "./operator-data";
 
@@ -13,6 +21,14 @@ type Props = {
   eventId: string;
   initialSnapshot: PresentationSnapshot;
 };
+
+const CONFETTI_PIECES = Array.from({ length: 36 }, (_, index) => ({
+  id: index,
+  left: `${(index * 97) % 100}%`,
+  delay: `${((index * 17) % 30) * 0.12}s`,
+  duration: `${3.6 + ((index * 13) % 25) * 0.12}s`,
+  colorIndex: (index % 5) + 1,
+}));
 
 export function PresentationLive({ eventId, initialSnapshot }: Props) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -72,12 +88,12 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
         }
       } finally {
         if (active) {
-          timer = window.setTimeout(poll, 3000);
+          timer = window.setTimeout(poll, 1200);
         }
       }
     };
 
-    timer = window.setTimeout(poll, 3000);
+    timer = window.setTimeout(poll, 1200);
     return () => {
       active = false;
       if (timer !== undefined) window.clearTimeout(timer);
@@ -108,6 +124,7 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
         holderName: activeDraw.holderName,
         prizeName: activeDraw.prizeName,
         status: activeDraw.status,
+        selectedBlock: activeDraw.selectedBlock,
       }
     : finalized
       ? {
@@ -116,8 +133,22 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
           holderName: finalized.holderName,
           prizeName: finalized.prizeName,
           status: "FINALIZED" as const,
+          selectedBlock: latestDraw?.selectedBlock ?? null,
         }
       : null;
+
+  const isCelebration =
+    displayedWinner?.status === "FINALIZED" ||
+    displayedWinner?.status === "CONFIRMED";
+  const stageMode = displayedWinner
+    ? displayedWinner.status === "FINALIZED"
+      ? "finalized"
+      : displayedWinner.status === "CONFIRMED"
+        ? "confirmed"
+        : "selected"
+    : rejected
+      ? "rejected"
+      : "standby";
 
   async function toggleFullscreen() {
     try {
@@ -138,32 +169,54 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
   }
 
   return (
-    <main className="presentation-page">
+    <main className={`presentation-page stage-${stageMode}`}>
+      <div className="presentation-spotlight" aria-hidden="true" />
+      {isCelebration && (
+        <div className="presentation-confetti" aria-hidden="true">
+          {CONFETTI_PIECES.map((piece) => (
+            <span
+              className={`confetti-piece confetti-color-${piece.colorIndex}`}
+              key={piece.id}
+              style={
+                {
+                  "--confetti-left": piece.left,
+                  "--confetti-delay": piece.delay,
+                  "--confetti-duration": piece.duration,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
+
       <div className="presentation-topline">
         <span className="presentation-demo">
-          <span /> LAYAR PRESENTASI · BACA SAJA
+          <span /> LIVE STAGE · LAYAR PRESENTASI RESMI
         </span>
         <button
           aria-label={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
           className="presentation-fullscreen"
           onClick={() => void toggleFullscreen()}
+          title={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
           type="button"
         >
-          {fullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
+          {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
         </button>
       </div>
+
       <div className="presentation-content">
         <div className="presentation-brand">
           <span className="presentation-brand-icon">
             <Sparkles size={20} />
           </span>
-          UNDian<span className="presentation-brand-dot">.</span>
+          UNDiin<span className="presentation-brand-dot">.</span>
         </div>
+
         <p className="presentation-overline">
           {activeDraw
             ? activeDraw.status === "SELECTED"
               ? "HASIL TERPILIH · MENUNGGU KONFIRMASI"
-              : "HASIL DIKONFIRMASI"
+              : "HASIL DIKONFIRMASI · SIAP DISAHKAN"
             : rejected
               ? "HASIL DITOLAK · MENUNGGU UNDIAN ULANG"
               : event.status === "RUNNING"
@@ -171,46 +224,80 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
                 : event.status === "COMPLETED"
                   ? "PENGUNDIAN SELESAI"
                   : event.status === "ARCHIVED"
-                    ? "ARSIP ACARA"
-                    : "ACARA TERKUNCI"}
+                    ? "ARSIP ACARA RESMI"
+                    : "PANGGUNG SIAP · ACARA TERKUNCI"}
         </p>
+
         <h1>{event.title}</h1>
         <p className="presentation-subtitle">
           Rayakan kebersamaan, bawa pulang hadiah istimewa.
         </p>
+
         <div className="presentation-prize-label">
-          <Sparkles size={16} />{" "}
+          {displayedWinner?.status === "FINALIZED" ? (
+            <Trophy size={18} />
+          ) : rejected ? (
+            <RotateCcw size={18} />
+          ) : (
+            <Sparkles size={18} />
+          )}{" "}
           {displayedWinner
             ? displayedWinner.status === "FINALIZED"
-              ? "PEMENANG RESMI"
-              : "NOMOR TERPILIH"
+              ? `PEMENANG RESMI · ${displayedWinner.prizeName}`
+              : `MENGUNDI HADIAH · ${displayedWinner.prizeName}`
             : rejected
-              ? "UNDIAN ULANG"
-              : "PEMENANG TERBARU"}
+              ? `UNDIAN ULANG${latestDraw?.prizeName ? ` · ${latestDraw.prizeName}` : ""}`
+              : "MENUNGGU SESI UNDIAN DIMULAI"}
         </div>
+
         {displayedWinner ? (
           <>
-            <RollingReveal
-              className="presentation-number"
-              key={displayedWinner.id}
-              mode={freshDrawId === displayedWinner.id ? "full" : "recovery"}
-              number={displayedWinner.number}
-            />
+            <div className="presentation-reel-stage">
+              <RollingReveal
+                className="presentation-number"
+                key={displayedWinner.id}
+                mode={freshDrawId === displayedWinner.id ? "full" : "recovery"}
+                number={displayedWinner.number}
+              />
+            </div>
+
             <div className="presentation-winner">
-              <span>
-                {displayedWinner.status === "FINALIZED"
-                  ? "Selamat kepada"
-                  : "Hasil terpilih"}
+              <span className="presentation-winner-kicker">
+                {displayedWinner.status === "FINALIZED" ? (
+                  <>
+                    <Award size={16} /> Selamat kepada Pemenang Resmi
+                  </>
+                ) : displayedWinner.status === "CONFIRMED" ? (
+                  <>
+                    <Sparkles size={16} /> Terverifikasi · Menunggu Pengesahan
+                  </>
+                ) : (
+                  "Hasil Terpilih · Sedang Diverifikasi"
+                )}
               </span>
               <strong>
                 {displayedWinner.holderName || displayedWinner.number}
               </strong>
-              <small>Pemenang {displayedWinner.prizeName}</small>
+              <div className="presentation-winner-badges">
+                <small className="presentation-winner-prize">
+                  <Trophy size={15} /> Pemenang {displayedWinner.prizeName}
+                </small>
+                {displayedWinner.holderName && (
+                  <small className="presentation-winner-coupon">
+                    Kupon #{displayedWinner.number}
+                  </small>
+                )}
+                {displayedWinner.selectedBlock && (
+                  <small className="presentation-winner-coupon">
+                    Blok {displayedWinner.selectedBlock}
+                  </small>
+                )}
+              </div>
             </div>
           </>
         ) : (
-          <div className="presentation-winner">
-            <span>
+          <div className="presentation-winner presentation-standby-card">
+            <span className="presentation-winner-kicker">
               {rejected
                 ? "Hasil sebelumnya telah ditolak"
                 : "Belum ada pemenang yang difinalisasi"}
@@ -220,17 +307,18 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
             </strong>
             <small>
               {rejected
-                ? "Hasil berikutnya akan tampil setelah dipilih oleh server."
-                : "Nomor pemenang akan tampil setelah proses pengundian."}
+                ? "Hasil berikutnya akan tampil secara langsung setelah dipilih oleh server."
+                : "Siapkan kupon Anda! Nomor pemenang akan segera berputar di layar utama."}
             </small>
           </div>
         )}
       </div>
+
       <div className="presentation-footer">
-        <span>Undian yang transparan dan terpercaya</span>
+        <span>Undian yang transparan, adil, dan terverifikasi server</span>
         <span>
           <span className="presentation-live-dot" />
-          {syncError ? "Sinkronisasi terganggu" : "Sinkronisasi aktif"}
+          {syncError ? "Sinkronisasi terganggu" : "Sinkronisasi langsung aktif"}
         </span>
       </div>
       {syncError && (

@@ -7,8 +7,12 @@ import {
   Check,
   Gift,
   MonitorPlay,
+  Radio,
   RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Ticket,
+  Trophy,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -66,7 +70,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
           );
         });
       }
-    }, 5000);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
 
@@ -142,6 +146,13 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   }
 
   const { draw, nextSlot } = snapshot;
+  const activeStep = !nextSlot
+    ? 4
+    : !draw
+      ? 1
+      : draw.status === "SELECTED"
+        ? 2
+        : 3;
 
   return (
     <>
@@ -150,21 +161,82 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
           <Link className="operator-back-link" href="/operator">
             <ArrowLeft size={15} /> Pilih acara lain
           </Link>
-          <p className="eyebrow">RUANG KENDALI · {snapshot.event.status}</p>
+          <p className="eyebrow">
+            STUDIO KENDALI LANGSUNG · {snapshot.event.status}
+          </p>
           <h1>Konsol operator</h1>
           <p className="page-description">{snapshot.event.title}</p>
         </div>
-        <Link
-          className="button button-quiet"
-          href={`/presentation/${eventId}`}
-          target="_blank"
-        >
-          <MonitorPlay size={16} /> Buka layar presentasi
-        </Link>
+        <div className="event-heading-actions">
+          <Link className="button button-quiet" href={`/events/${eventId}`}>
+            Detail acara
+          </Link>
+          <Link
+            className="button button-primary"
+            href={`/presentation/${eventId}`}
+            target="_blank"
+          >
+            <MonitorPlay size={16} /> Buka layar Big Screen
+          </Link>
+        </div>
       </div>
 
       <div className="operator-grid">
         <section className="panel operator-card operator-live-card">
+          <div className="operator-stage-bar">
+            <span className="operator-live-badge">
+              <Radio size={14} />
+              {draw
+                ? draw.status === "SELECTED"
+                  ? "ON AIR · MENUNGGU VERIFIKASI"
+                  : "ON AIR · SIAP FINALISASI"
+                : nextSlot
+                  ? "SIAP UNDI · STANDBY PANGGUNG"
+                  : "SELESAI · SEMUA SLOT TERISI"}
+            </span>
+            <span className="operator-screen-hint">
+              Layar Presentasi:{" "}
+              <strong>
+                {draw
+                  ? draw.status === "SELECTED"
+                    ? "Memutar & Menampilkan Nomor Terpilih"
+                    : "Menampilkan Nomor Terkonfirmasi"
+                  : nextSlot
+                    ? "Siap Menyambut Undian Berikutnya"
+                    : "Menampilkan Pemenang Terakhir"}
+              </strong>
+            </span>
+          </div>
+
+          {nextSlot && (
+            <div className="operator-stepper" aria-label="Tahapan pengundian">
+              <div
+                className={`operator-step ${activeStep === 1 ? "active" : activeStep > 1 ? "done" : ""}`}
+              >
+                <span className="operator-step-num">
+                  {activeStep > 1 ? "✓" : "1"}
+                </span>
+                <span>Putar Undian</span>
+              </div>
+              <div className="operator-step-line" />
+              <div
+                className={`operator-step ${activeStep === 2 ? "active" : activeStep > 2 ? "done" : ""}`}
+              >
+                <span className="operator-step-num">
+                  {activeStep > 2 ? "✓" : "2"}
+                </span>
+                <span>Verifikasi Kupon</span>
+              </div>
+              <div className="operator-step-line" />
+              <div
+                className={`operator-step ${activeStep === 3 ? "active" : ""}`}
+              >
+                <span className="operator-step-num">3</span>
+                <span>Sahkan Pemenang</span>
+              </div>
+            </div>
+          )}
+
           <p className="eyebrow">
             {draw
               ? draw.status === "SELECTED"
@@ -179,17 +251,19 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
               <h2>{nextSlot.prizeName}</h2>
               <div className="operator-facts">
                 <span>
-                  <Gift size={16} /> Slot {nextSlot.number} ·{" "}
-                  {snapshot.remainingSlots} slot tersisa
+                  <Gift size={16} /> Slot #{nextSlot.number} ·{" "}
+                  <strong>{snapshot.remainingSlots} slot tersisa</strong>
                 </span>
                 <span>
                   <Ticket size={16} />{" "}
-                  {draw?.poolSize ?? nextSlot.eligibleCount} kupon eligible
+                  <strong>
+                    {draw?.poolSize ?? nextSlot.eligibleCount} kupon eligible
+                  </strong>
                 </span>
               </div>
               <div className="operator-prize">
                 <span className="prize-label">
-                  STRATEGI · {nextSlot.strategy}
+                  <Sparkles size={13} /> STRATEGI · {nextSlot.strategy}
                   {nextSlot.strategy === "HYBRID" ? " · PEMERATAAN BLOK" : ""}
                 </span>
                 {nextSlot.strategy === "HYBRID" && (
@@ -198,7 +272,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                   </small>
                 )}
                 {draw ? (
-                  <>
+                  <div className="operator-drawn-box">
                     <span className="operator-result-label">
                       NOMOR KUPON TERPILIH
                     </span>
@@ -208,8 +282,12 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                       mode={freshDrawId === draw.id ? "operator" : "recovery"}
                       number={draw.couponNumber}
                     />
-                    {draw.holderName && <small>{draw.holderName}</small>}
-                    <small>
+                    {draw.holderName && (
+                      <strong className="operator-holder-name">
+                        {draw.holderName}
+                      </strong>
+                    )}
+                    <small className="operator-draw-meta">
                       {draw.prizeName} · Draw #{draw.sequenceNo}
                     </small>
                     {draw.strategy === "HYBRID" && draw.selectedBlock && (
@@ -217,11 +295,16 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                         Blok terpilih: {draw.selectedBlock}
                       </span>
                     )}
-                  </>
+                  </div>
                 ) : (
-                  <small>
-                    Pemenang akan dipilih server-side sebelum hasil ditampilkan.
-                  </small>
+                  <div className="operator-ready-box">
+                    <Trophy size={28} />
+                    <strong>Siap mengundi {nextSlot.prizeName}</strong>
+                    <small>
+                      Pemenang dipilih secara kriptografis di server sebelum
+                      animasi reel diputar di layar panggung.
+                    </small>
+                  </div>
                 )}
               </div>
 
@@ -233,38 +316,38 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                   type="button"
                 >
                   {busy ? "Memproses..." : "Mulai pengundian"}
-                  {busy ? <RefreshCw size={16} /> : <ArrowRight size={17} />}
+                  {busy ? <RefreshCw size={18} /> : <ArrowRight size={18} />}
                 </button>
               )}
               {draw?.status === "SELECTED" && (
                 <div className="operator-actions">
                   <button
-                    className="button button-primary"
+                    className="button button-primary draw-action-large"
                     disabled={busy}
                     onClick={() => void confirmDraw()}
                     type="button"
                   >
-                    <Check size={16} /> Konfirmasi hasil
+                    <Check size={17} /> Konfirmasi hasil
                   </button>
                   <button
-                    className="button button-danger"
+                    className="button button-danger draw-action-large"
                     disabled={busy}
                     onClick={() => setRejecting(true)}
                     type="button"
                   >
-                    <X size={16} /> Tolak hasil
+                    <X size={17} /> Tolak hasil
                   </button>
                 </div>
               )}
               {draw?.status === "CONFIRMED" && (
                 <button
-                  className="button button-primary draw-button"
+                  className="button button-primary draw-button finalize-button"
                   disabled={busy}
                   onClick={() => void finalizeDraw()}
                   type="button"
                 >
                   {busy ? "Memproses..." : "Finalisasi pemenang"}
-                  <Check size={16} />
+                  <Check size={18} />
                 </button>
               )}
               {!draw && nextSlot.eligibleCount === 0 && (
@@ -275,11 +358,20 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
             </>
           ) : (
             <div className="operator-complete">
-              <Check size={22} />
+              <span className="operator-complete-badge">
+                <Trophy size={28} />
+              </span>
               <strong>Seluruh slot hadiah telah difinalisasi.</strong>
               <span>
-                Hasil tersimpan dan dapat dilihat pada layar presentasi.
+                Hasil resmi telah tersimpan. Anda dapat melanjutkan ke halaman
+                Hasil &amp; Penutupan untuk menyelesaikan acara.
               </span>
+              <Link
+                className="button button-primary"
+                href={`/events/${eventId}/results`}
+              >
+                Buka Hasil &amp; Penutupan <ArrowRight size={16} />
+              </Link>
             </div>
           )}
 
@@ -304,10 +396,11 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                 </select>
               </label>
               <label>
-                Catatan
+                Catatan audit (wajib)
                 <textarea
                   maxLength={1000}
                   onChange={(event) => setReasonNote(event.target.value)}
+                  placeholder="Tuliskan alasan verifikasi mengapa kupon ini digugurkan..."
                   required
                   value={reasonNote}
                 />
@@ -325,7 +418,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                   disabled={busy || reasonNote.trim().length === 0}
                   type="submit"
                 >
-                  Tolak & undi ulang
+                  Tolak &amp; undi ulang
                 </button>
               </div>
             </form>
@@ -336,37 +429,40 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
           <section className="panel operator-status-card">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">STATUS SISTEM</p>
+                <p className="eyebrow">INTEGRITAS DRAW ENGINE</p>
                 <h2>{draw ? `Hasil ${draw.status}` : "Siap untuk acara"}</h2>
               </div>
               <span className="status-check">
-                <Check size={19} />
+                <ShieldCheck size={20} />
               </span>
             </div>
             <ul className="operator-checks">
               <li>
-                <span className="green-check">✓</span>Data acara tersimpan
+                <span className="green-check">✓</span>Data acara &amp; slot
+                terkunci
               </li>
               <li>
                 <span className="green-check">✓</span>Draw Engine server-side
+                otoritatif
               </li>
               <li>
-                <span className="green-check">✓</span>Status dipulihkan dari
-                database
+                <span className="green-check">✓</span>State dipulihkan otomatis
+                dari database
               </li>
               <li>
-                <span className="green-check">✓</span>Animasi tidak menentukan
-                hasil
+                <span className="green-check">✓</span>Animasi panggung murni
+                presentasi
               </li>
             </ul>
           </section>
           <section className="panel operator-tip">
             <div className="tip-bulb">✦</div>
             <div>
-              <strong>Refresh aman</strong>
+              <strong>Anti-Double Draw &amp; Refresh Aman</strong>
               <p>
-                Hasil SELECTED yang tersimpan akan dimuat kembali. Refresh tidak
-                akan membuat undian baru.
+                Hasil SELECTED yang sedang aktif dikunci di database. Menekan
+                refresh browser atau koneksi terputus tidak akan membuat undian
+                ganda.
               </p>
             </div>
           </section>

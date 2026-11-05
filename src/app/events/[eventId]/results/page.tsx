@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { EventSubnav } from "@/components/event-subnav";
 import { auth } from "@/auth";
 import { CompletionForm } from "@/features/events/completion-form";
 import { getEventCompletionPreflight } from "@/features/events/completion";
@@ -104,6 +105,8 @@ export default async function EventResultsPage({ params }: Props) {
           </a>
         </div>
       </div>
+
+      <EventSubnav active="results" eventId={event.id} status={event.status} />
 
       <section aria-label="Ringkasan hasil" className="results-summary">
         <article className="panel results-summary-card">
