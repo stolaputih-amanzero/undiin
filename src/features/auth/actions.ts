@@ -29,7 +29,7 @@ export async function authenticate(
   const callbackUrl =
     requestedUrl.startsWith("/") && !requestedUrl.startsWith("//")
       ? requestedUrl
-      : "/events";
+      : "/dashboard";
 
   if (!email || !password || email.length > 254 || password.length > 128) {
     return { error: "Email atau password tidak valid." };

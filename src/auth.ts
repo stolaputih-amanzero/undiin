@@ -152,21 +152,30 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (
         pathname === "/login" ||
         pathname.startsWith("/api/auth/") ||
+        pathname === "/presentation" ||
         pathname.startsWith("/presentation/")
       ) {
         return true;
       }
 
+      if (!session?.user?.id || !isUserRole(session.user.role)) {
+        return false;
+      }
+
+      if (pathname.startsWith("/users")) {
+        return canManageEvents(session.user.role);
+      }
+
       if (
-        pathname === "/" ||
-        pathname.startsWith("/events") ||
-        pathname.startsWith("/users")
+        pathname === "/events/new" ||
+        pathname.endsWith("/settings") ||
+        pathname.includes("/settings/")
       ) {
-        return canManageEvents(session?.user.role);
+        return canManageEvents(session.user.role);
       }
 
       if (pathname.startsWith("/operator")) {
-        return canOperateDraw(session?.user.role);
+        return canOperateDraw(session.user.role);
       }
 
       return true;

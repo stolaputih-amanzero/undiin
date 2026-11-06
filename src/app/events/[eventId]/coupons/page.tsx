@@ -34,7 +34,7 @@ export default async function EventCouponsPage({
   params,
   searchParams,
 }: Props) {
-  await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   const [{ eventId }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
     notFound();
@@ -111,7 +111,9 @@ export default async function EventCouponsPage({
     notFound();
   }
 
-  const canEdit = event.status === "DRAFT" || event.status === "READY";
+  const isAdmin = actor.role === "ADMIN" || actor.role === "SUPER_ADMIN";
+  const canEdit =
+    isAdmin && (event.status === "DRAFT" || event.status === "READY");
   const total = countRows[0]?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const queryString = search ? `&q=${encodeURIComponent(search)}` : "";

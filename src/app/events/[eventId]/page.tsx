@@ -11,10 +11,12 @@ import {
   Settings2,
   Ticket,
 } from "lucide-react";
+import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { LockEventForm } from "@/features/events/lock-event-form";
 import { getEventReadiness } from "@/features/events/readiness";
+import { canManageEvents } from "@/lib/auth/roles";
 import {
   couponImports,
   coupons,
@@ -120,7 +122,10 @@ export default async function EventOverviewPage({ params }: Props) {
     notFound();
   }
 
-  const editable = event.status === "DRAFT" || event.status === "READY";
+  const session = await auth();
+  const canManage = canManageEvents(session?.user?.role);
+  const editable =
+    canManage && (event.status === "DRAFT" || event.status === "READY");
   const readiness = getEventReadiness({
     title: event.title,
     couponCount: activeCouponRows[0]?.total ?? 0,

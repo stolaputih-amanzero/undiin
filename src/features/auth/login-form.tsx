@@ -11,7 +11,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
       <input
         name="callbackUrl"
         type="hidden"
-        value={callbackUrl ?? "/events"}
+        value={callbackUrl ?? "/dashboard"}
       />
       <label className="form-field">
         <span>Email</span>

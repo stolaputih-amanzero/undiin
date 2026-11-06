@@ -18,7 +18,7 @@ type Props = {
 };
 
 export default async function EventPrizesPage({ params }: Props) {
-  await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   const { eventId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
     notFound();
@@ -43,7 +43,9 @@ export default async function EventPrizesPage({ params }: Props) {
     notFound();
   }
 
-  const canEdit = event.status === "DRAFT" || event.status === "READY";
+  const isAdmin = actor.role === "ADMIN" || actor.role === "SUPER_ADMIN";
+  const canEdit =
+    isAdmin && (event.status === "DRAFT" || event.status === "READY");
   const slotCounts = new Map(
     slotRows.map(({ prizeId, total }) => [prizeId, total]),
   );

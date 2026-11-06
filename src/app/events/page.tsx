@@ -7,9 +7,11 @@ import {
   Search,
   Ticket,
 } from "lucide-react";
+import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { coupons, events, prizes } from "@/db/schema";
 import { db } from "@/lib/db";
+import { canManageEvents } from "@/lib/auth/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,8 @@ function formatEventDate(date: Date | null) {
 }
 
 export default async function EventsPage({ searchParams }: Props) {
+  const session = await auth();
+  const canCreate = canManageEvents(session?.user?.role);
   const { q = "" } = await searchParams;
   const search = q.trim().slice(0, 100);
   const searchFilter = search
@@ -83,9 +87,11 @@ export default async function EventsPage({ searchParams }: Props) {
             log.
           </p>
         </div>
-        <Link className="button button-primary" href="/events/new">
-          <CirclePlus size={17} /> Buat acara
-        </Link>
+        {canCreate && (
+          <Link className="button button-primary" href="/events/new">
+            <CirclePlus size={17} /> Buat acara
+          </Link>
+        )}
       </div>
 
       <section className="panel events-panel">
@@ -185,7 +191,7 @@ export default async function EventsPage({ searchParams }: Props) {
                 ? "Coba kata kunci lain."
                 : "Buat acara pertama untuk mulai menyiapkan undian."}
             </p>
-            {!search && (
+            {!search && canCreate && (
               <Link className="button button-primary" href="/events/new">
                 <CirclePlus size={16} /> Buat acara pertama
               </Link>
