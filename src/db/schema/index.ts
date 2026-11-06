@@ -114,6 +114,7 @@ export const events = pgTable(
     title: varchar("title", { length: 200 }).notNull(),
     slug: varchar("slug", { length: 220 }).notNull(),
     description: text("description"),
+    location: varchar("location", { length: 255 }),
     eventAt: timestamp("event_at", { withTimezone: true }),
     status: eventStatusEnum("status").notNull().default("DRAFT"),
     logoUrl: text("logo_url"),
@@ -246,6 +247,8 @@ export const prizes = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 200 }).notNull(),
+    description: text("description"),
+    imageUrl: text("image_url"),
     category: varchar("category", { length: 120 }),
     tier: integer("tier").notNull().default(1),
     quantity: integer("quantity").notNull().default(1),
@@ -359,6 +362,7 @@ export const winners = pgTable(
       .notNull()
       .references(() => prizes.id, { onDelete: "restrict" }),
     status: winnerStatusEnum("status").notNull().default("CONFIRMED"),
+    photoUrl: text("photo_url"),
     createdAt: createdAt(),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),

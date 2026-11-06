@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Dices, FileText, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { AnimationSettingsForm } from "@/features/events/animation-settings-form";
@@ -71,26 +71,75 @@ export default async function EventSettingsPage({ params }: Props) {
       <div className="page-heading">
         <div>
           <p className="eyebrow">PENGATURAN ACARA</p>
-          <h1>{event.title}</h1>
+          <h1>Pengaturan — {event.title}</h1>
           <p className="page-description">
-            Perubahan tercatat di audit log. Acara terkunci tidak dapat diubah.
+            Kelola konfigurasi identitas acara, algoritma undian, dan efek presentasi Big Screen.
           </p>
         </div>
       </div>
 
       <EventSubnav active="settings" eventId={event.id} status={event.status} />
 
+      {/* Quick Settings Section Navigation */}
+      <nav aria-label="Navigasi Pengaturan" className="settings-nav-bar">
+        <a className="settings-nav-pill" href="#informasi-acara">
+          <FileText size={14} /> Informasi Acara
+        </a>
+        <a className="settings-nav-pill" href="#strategi-undian">
+          <Dices size={14} /> Strategi Undian
+        </a>
+        <a className="settings-nav-pill" href="#animasi-undian">
+          <Sparkles size={14} /> Animasi & Presentasi
+        </a>
+      </nav>
+
+      {/* Section 1: Informasi Acara */}
+      <section
+        className="panel event-settings-panel"
+        id="informasi-acara"
+      >
+        <div className="settings-section-heading">
+          <div className="settings-section-icon-badge icon-badge-indigo">
+            <FileText size={20} />
+          </div>
+          <div>
+            <p className="eyebrow">INFORMASI DAN KEBIJAKAN</p>
+            <h2>Informasi Acara</h2>
+            <p>
+              Atur nama resmi acara, jadwal pelaksanaan di zona WIB, dan kebijakan pembagian pemenang undian.
+            </p>
+          </div>
+        </div>
+        <EventForm
+          action={updateEvent}
+          initialValues={{
+            eventId: event.id,
+            title: event.title,
+            location: event.location ?? "",
+            description: event.description ?? "",
+            eventAt: toWibInputValue(event.eventAt),
+            allowRepeatWinner: config?.allowRepeatWinner ?? false,
+          }}
+          submitLabel="Simpan Perubahan Informasi"
+        />
+      </section>
+
+      {/* Section 2: Strategi Undian */}
       <section
         className="panel event-settings-panel strategy-settings-panel"
         id="strategi-undian"
       >
         <div className="settings-section-heading">
-          <p className="eyebrow">PENGATURAN UNDIAN</p>
-          <h2>Strategi undian</h2>
-          <p>
-            Pilih cara pemilihan kupon. Strategi default adalah Random; Hybrid
-            menerapkan pemerataan blok hanya untuk hadiah kategori Hiburan.
-          </p>
+          <div className="settings-section-icon-badge icon-badge-emerald">
+            <Dices size={20} />
+          </div>
+          <div>
+            <p className="eyebrow">PENGATURAN ALGORITMA</p>
+            <h2>Strategi Undian</h2>
+            <p>
+              Tentukan metode pemilihan kupon: Random murni atau Hybrid dengan pemerataan blok kupon adil untuk hadiah hiburan.
+            </p>
+          </div>
         </div>
         <DrawStrategyForm
           canEdit
@@ -98,35 +147,23 @@ export default async function EventSettingsPage({ params }: Props) {
           eventId={event.id}
         />
       </section>
-      <section className="panel event-settings-panel">
+
+      {/* Section 3: Animasi Undian & Presentasi */}
+      <section
+        className="panel event-settings-panel strategy-settings-panel"
+        id="animasi-undian"
+      >
         <div className="settings-section-heading">
-          <p className="eyebrow">INFORMASI DAN KEBIJAKAN</p>
-          <h2>Informasi acara</h2>
-          <p>
-            Atur informasi dasar dan kebijakan apakah peserta boleh menang lebih
-            dari sekali.
-          </p>
-        </div>
-        <EventForm
-          action={updateEvent}
-          initialValues={{
-            eventId: event.id,
-            title: event.title,
-            description: event.description ?? "",
-            eventAt: toWibInputValue(event.eventAt),
-            allowRepeatWinner: config?.allowRepeatWinner ?? false,
-          }}
-          submitLabel="Simpan perubahan"
-        />
-      </section>
-      <section className="panel event-settings-panel strategy-settings-panel">
-        <div className="settings-section-heading">
-          <p className="eyebrow">PRESENTASI</p>
-          <h2>Animasi undian</h2>
-          <p>
-            Pengaturan ini hanya mengubah pengalaman visual dan audio, bukan
-            probabilitas atau pemilihan kupon.
-          </p>
+          <div className="settings-section-icon-badge icon-badge-amber">
+            <Sparkles size={20} />
+          </div>
+          <div>
+            <p className="eyebrow">PENGALAMAN PRESENTASI</p>
+            <h2>Animasi & Layar Presentasi</h2>
+            <p>
+              Kustomisasi pengalaman audio visual penonton di panggung Big Screen (efek suara dan confetti kemenangan).
+            </p>
+          </div>
         </div>
         <AnimationSettingsForm
           confettiEnabled={config?.animationConfig.confettiEnabled !== false}

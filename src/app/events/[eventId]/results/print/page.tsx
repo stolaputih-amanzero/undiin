@@ -67,6 +67,12 @@ export default async function PrintableEventResultsPage({ params }: Props) {
                 <dt>Tanggal Acara</dt>
                 <dd>{formatDate(data.event.eventAt)}</dd>
               </div>
+              {data.event.location && (
+                <div>
+                  <dt>Tempat Pelaksanaan</dt>
+                  <dd>{data.event.location}</dd>
+                </div>
+              )}
               <div>
                 <dt>Status</dt>
                 <dd>
@@ -103,6 +109,7 @@ export default async function PrintableEventResultsPage({ params }: Props) {
                 <thead>
                   <tr>
                     <th>No</th>
+                    <th>Foto</th>
                     <th>Hadiah</th>
                     <th>Slot</th>
                     <th>Nomor Kupon</th>
@@ -116,6 +123,17 @@ export default async function PrintableEventResultsPage({ params }: Props) {
                     data.winners.map((winner, index) => (
                       <tr key={`${winner.couponNumber}-${index}`}>
                         <td>{index + 1}</td>
+                        <td className="official-photo-col">
+                          {winner.photoUrl ? (
+                            <img
+                              alt={`Foto ${winner.participant || "Pemenang"}`}
+                              className="official-winner-photo"
+                              src={winner.photoUrl}
+                            />
+                          ) : (
+                            <span className="official-winner-no-photo">—</span>
+                          )}
+                        </td>
                         <td>{winner.prize}</td>
                         <td>{winner.slot ?? "—"}</td>
                         <td>{winner.couponNumber}</td>
@@ -126,7 +144,7 @@ export default async function PrintableEventResultsPage({ params }: Props) {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={7}>Tidak ada pemenang final.</td>
+                      <td colSpan={8}>Tidak ada pemenang final.</td>
                     </tr>
                   )}
                 </tbody>

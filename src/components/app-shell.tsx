@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span className="brand-name">
               undi<span>in</span>
-              <small>RAFFLE &amp; LIVE STAGE</small>
+              <small>GRAND DRAW · LIVE EXPERIENCE</small>
             </span>
           </Link>
           <button

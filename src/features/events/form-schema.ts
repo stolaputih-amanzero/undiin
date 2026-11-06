@@ -4,6 +4,12 @@ const localDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 export const eventFormSchema = z.object({
   title: z.string().trim().min(2, "Nama acara minimal 2 karakter.").max(200),
+  location: z
+    .string()
+    .trim()
+    .max(255, "Tempat acara maksimal 255 karakter.")
+    .transform((value) => value || null)
+    .optional(),
   description: z
     .string()
     .trim()
@@ -35,6 +41,7 @@ export type EventFormState = {
 export function readEventForm(formData: FormData) {
   return eventFormSchema.safeParse({
     title: formData.get("title"),
+    location: formData.get("location") ?? "",
     description: formData.get("description") ?? "",
     eventAt: formData.get("eventAt") ?? "",
     allowRepeatWinner: formData.get("allowRepeatWinner") ?? "false",

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CalendarDays,
   Gift,
+  MapPin,
   Shuffle,
   Settings2,
   Ticket,
@@ -257,6 +258,15 @@ export default async function EventOverviewPage({ params }: Props) {
                 <strong>{eventDate}</strong>
               </span>
             </div>
+            {event.location && (
+              <div>
+                <MapPin size={17} />
+                <span>
+                  <small>Tempat pelaksanaan</small>
+                  <strong>{event.location}</strong>
+                </span>
+              </div>
+            )}
             <div>
               <Ticket size={17} />
               <span>

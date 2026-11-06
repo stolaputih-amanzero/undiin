@@ -1,6 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Dices,
+  Loader2,
+  Scale,
+  ShieldAlert,
+} from "lucide-react";
 import { saveDrawStrategy } from "./actions";
 import type { EventFormState } from "./form-schema";
 
@@ -22,82 +30,141 @@ export function DrawStrategyForm({
   );
 
   return (
-    <form action={formAction} className="event-form">
+    <form action={formAction} className="event-form elevated-settings-form">
       <input name="eventId" type="hidden" value={eventId} />
-      <label className="form-field">
-        <span>Strategi undian</span>
-        <select
-          disabled={!canEdit}
-          name="drawStrategy"
-          onChange={(event) =>
-            setStrategy(event.target.value as "RANDOM" | "HYBRID")
-          }
-          value={strategy}
-        >
-          <option value="RANDOM">Random</option>
-          <option value="HYBRID">Hybrid · Pemerataan blok</option>
-        </select>
-        <small>
-          Random menggunakan satu pool kupon eligible. Untuk hadiah Hiburan,
-          Hybrid menyiapkan kebijakan pemerataan blok yang disimpan bersama
-          konfigurasi acara.
-        </small>
-      </label>
+      <input name="drawStrategy" type="hidden" value={strategy} />
+
+      <div className="settings-field-group">
+        <span className="settings-field-label">
+          <Dices className="settings-field-icon icon-indigo" size={16} />
+          <span>Pilih Algoritma Undian</span>
+        </span>
+
+        <div className="settings-strategy-cards-grid" role="radiogroup">
+          {/* Card 1: RANDOM */}
+          <button
+            aria-checked={strategy === "RANDOM"}
+            className={`settings-strategy-card ${
+              strategy === "RANDOM" ? "active" : ""
+            }`}
+            disabled={!canEdit}
+            onClick={() => setStrategy("RANDOM")}
+            role="radio"
+            type="button"
+          >
+            <div className="strategy-card-header">
+              <span className="strategy-card-icon">🎲</span>
+              <div className="strategy-card-title-wrap">
+                <strong>Random (Acak Terbuka)</strong>
+                <span className="strategy-card-badge">Standar</span>
+              </div>
+            </div>
+            <p className="strategy-card-desc">
+              Seluruh kupon peserta yang eligible dikumpulkan dalam satu pool undian utuh. Setiap kupon memiliki probabilitas menang yang sama persis di setiap giliran.
+            </p>
+            <div className="strategy-card-footer">
+              <span className="strategy-radio-dot" />
+              <small>{strategy === "RANDOM" ? "Strategi Terpilih" : "Klik untuk memilih"}</small>
+            </div>
+          </button>
+
+          {/* Card 2: HYBRID */}
+          <button
+            aria-checked={strategy === "HYBRID"}
+            className={`settings-strategy-card ${
+              strategy === "HYBRID" ? "active" : ""
+            }`}
+            disabled={!canEdit}
+            onClick={() => setStrategy("HYBRID")}
+            role="radio"
+            type="button"
+          >
+            <div className="strategy-card-header">
+              <span className="strategy-card-icon">⚖️</span>
+              <div className="strategy-card-title-wrap">
+                <strong>Hybrid (Pemerataan Blok Adil)</strong>
+                <span className="strategy-card-badge badge-hybrid">Rekomendasi Hiburan</span>
+              </div>
+            </div>
+            <p className="strategy-card-desc">
+              Khusus kategori <strong>Hiburan</strong>, algoritma memprioritaskan blok/buku kupon yang paling sedikit menang, mencegah dominasi hadiah di satu kelompok kupon.
+            </p>
+            <div className="strategy-card-footer">
+              <span className="strategy-radio-dot" />
+              <small>{strategy === "HYBRID" ? "Strategi Terpilih" : "Klik untuk memilih"}</small>
+            </div>
+          </button>
+        </div>
+      </div>
 
       {strategy === "HYBRID" && (
-        <div className="block-policy-card">
-          <p className="eyebrow">KEBIJAKAN PEMERATAAN BLOK</p>
-          <h3>Hybrid hanya untuk hadiah Hiburan</h3>
-          <p>
-            Saat strategi Hybrid digunakan untuk hadiah kategori Hiburan, blok
-            eligible dengan jumlah pemenang paling sedikit dipilih. Jika
-            jumlahnya sama, blok dipilih secara acak, lalu kupon dipilih secara
-            acak dari blok tersebut.
+        <div className="block-policy-card modern-policy-card">
+          <div className="policy-card-header">
+            <Scale className="policy-card-icon" size={18} />
+            <div>
+              <p className="eyebrow">KEBIJAKAN PEMERATAAN BLOK</p>
+              <h3>Pemerataan Cerdas Khusus Hadiah Kategori Hiburan</h3>
+            </div>
+          </div>
+          <p className="policy-card-intro">
+            Saat hadiah berkategori Hiburan diundi, sistem mencari blok eligible dengan jumlah pemenang paling sedikit. Jika terdapat beberapa blok dengan skor terendah yang sama, blok dipilih secara acak, kemudian kupon pemenang diambil dari blok tersebut.
           </p>
-          <dl>
-            <div>
-              <dt>Sumber blok</dt>
-              <dd>Kupon.block_key</dd>
+          <div className="policy-metrics-grid">
+            <div className="policy-metric-pill">
+              <span className="policy-metric-label">Sumber Blok Kupon</span>
+              <strong className="policy-metric-val">Kupon.block_key</strong>
             </div>
-            <div>
-              <dt>Cakupan hitung pemenang</dt>
-              <dd>Seluruh hadiah kategori Hiburan</dd>
+            <div className="policy-metric-pill">
+              <span className="policy-metric-label">Cakupan Hitung Pemenang</span>
+              <strong className="policy-metric-val">Seluruh Hadiah Hiburan</strong>
             </div>
-            <div>
-              <dt>Blok tanpa kupon eligible</dt>
-              <dd>Dikecualikan</dd>
+            <div className="policy-metric-pill">
+              <span className="policy-metric-label">Blok Habis / Tanpa Kupon</span>
+              <strong className="policy-metric-val">Otomatis Dikecualikan</strong>
             </div>
-          </dl>
-          <small>
-            Kategori dicocokkan tanpa membedakan huruf besar/kecil. Hadiah di
-            kategori lain mengikuti pemilihan random.
-          </small>
+            <div className="policy-metric-pill">
+              <span className="policy-metric-label">Hadiah Utama & Grand Prize</span>
+              <strong className="policy-metric-val">Murni Acak Bebas</strong>
+            </div>
+          </div>
         </div>
       )}
 
       {!canEdit && (
-        <p className="event-locked-note">
-          Strategi dan kebijakan blok terkunci setelah acara dikunci.
-        </p>
+        <div className="settings-locked-warning">
+          <ShieldAlert size={16} />
+          <span>Strategi dan kebijakan blok terkunci setelah acara dikunci / dimulai.</span>
+        </div>
       )}
+
       {state.error && (
-        <p className="form-error" role="alert">
-          {state.error}
-        </p>
+        <div className="settings-alert-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{state.error}</span>
+        </div>
       )}
+
       {state.success && (
-        <p className="form-success" role="status">
-          {state.success}
-        </p>
+        <div className="settings-alert-success" role="status">
+          <CheckCircle2 size={18} />
+          <span>{state.success}</span>
+        </div>
       )}
+
       {canEdit && (
-        <div className="form-actions">
+        <div className="form-actions settings-form-actions">
           <button
-            className="button button-primary"
+            className="button button-primary settings-submit-btn"
             disabled={pending}
             type="submit"
           >
-            {pending ? "Menyimpan..." : "Simpan strategi"}
+            {pending ? (
+              <>
+                <Loader2 className="spin" size={15} /> Menyimpan...
+              </>
+            ) : (
+              "Simpan Strategi Undian"
+            )}
           </button>
         </div>
       )}

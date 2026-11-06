@@ -5,7 +5,10 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { CouponImportPanel } from "@/features/coupons/coupon-import-panel";
+import { CouponRowActions } from "@/features/coupons/coupon-row-actions";
 import { CouponStatusControl } from "@/features/coupons/coupon-status-control";
+import { ManualCouponPanel } from "@/features/coupons/manual-coupon-panel";
+import { ResetCouponsModal } from "@/features/coupons/reset-coupons-modal";
 import { requireRole } from "@/lib/auth/require-role";
 import { couponImports, coupons, events } from "@/db/schema";
 import { db } from "@/lib/db";
@@ -155,13 +158,28 @@ export default async function EventCouponsPage({
         />
       </section>
 
+      <section className="panel coupon-import-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">INPUT MANUAL</p>
+            <h2>Buat kupon berdasarkan rentang atau daftar</h2>
+          </div>
+        </div>
+        <ManualCouponPanel canEdit={canEdit} eventId={eventId} />
+      </section>
+
       <section className="panel coupon-list-panel">
         <div className="panel-heading">
           <div>
             <p className="eyebrow">DAFTAR KUPON</p>
             <h2>Kupon terdaftar</h2>
           </div>
-          <span className="readiness-score">{total}</span>
+          <div className="coupon-panel-actions">
+            {canEdit && total > 0 && (
+              <ResetCouponsModal eventId={eventId} totalCoupons={total} />
+            )}
+            <span className="readiness-score">{total}</span>
+          </div>
         </div>
         <form action={`/events/${eventId}/coupons`} className="table-search">
           <input
@@ -183,6 +201,7 @@ export default async function EventCouponsPage({
                     <th>NAMA PEMEGANG</th>
                     <th>BLOK</th>
                     <th>STATUS</th>
+                    {canEdit && <th>AKSI</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -201,6 +220,18 @@ export default async function EventCouponsPage({
                           initialStatus={coupon.status}
                         />
                       </td>
+                      {canEdit && (
+                        <td>
+                          <CouponRowActions
+                            blockKey={coupon.blockKey}
+                            canEdit={canEdit}
+                            couponId={coupon.id}
+                            couponNumber={coupon.couponNumber}
+                            eventId={eventId}
+                            holderName={coupon.holderName}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

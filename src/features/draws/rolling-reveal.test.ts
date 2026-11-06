@@ -8,17 +8,41 @@ describe("rolling reveal", () => {
     expect(getReelStopIndex("9")).toBe(59);
   });
 
-  it("stops presentation reels from left to right at the intended pace", () => {
+  it("stops presentation reels sequentially from left to right at ~2.5s per digit (~10s for 4 digits)", () => {
+    // Default pace: ~2.4s per digit
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([2000, 2700, 3400, 4100]);
+    ).toEqual([2400, 4800, 7200, 9600]);
     expect(
       [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([2000, 2700, 3400, 4100, 4800]);
+    ).toEqual([2400, 4800, 7200, 9600, 12000]);
+  });
+
+  it("makes smaller tier numbers dramatically more suspenseful with longer rolling delays", () => {
+    // Tier 1 (Grand Prize): 3.0s per digit (4 digits = 12.0s, 5 digits = 15.0s)
+    expect(
+      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 1)),
+    ).toEqual([3000, 6000, 9000, 12000, 15000]);
+
+    // Tier 2 (Hadiah Utama): 2.6s per digit (4 digits = 10.4s)
+    expect(
+      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 2)),
+    ).toEqual([2600, 5200, 7800, 10400, 13000]);
+
+    // Tier 3 (Hadiah Madya): 2.5s per digit (4 digits = 10.0s)
+    expect(
+      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 3)),
+    ).toEqual([2500, 5000, 7500, 10000, 12500]);
+
+    // Tier 4+ (Hadiah Hiburan): 2.4s per digit (4 digits = 9.6s ~ 10s)
+    expect(
+      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 4)),
+    ).toEqual([2400, 4800, 7200, 9600, 12000]);
   });
 
   it("keeps the operator reveal short and recovery static", () => {
-    expect(getReelStopDurationMs(4, "operator")).toBe(1420);
+    expect(getReelStopDurationMs(3, "operator")).toBe(2000); // 4 digits = 2s in operator console
+    expect(getReelStopDurationMs(4, "operator")).toBe(2500);
     expect(getReelStopDurationMs(4, "recovery")).toBe(0);
   });
 

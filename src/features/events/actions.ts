@@ -53,6 +53,7 @@ function formError(
 function eventValues(values: EventFormValues) {
   return {
     title: values.title,
+    location: values.location,
     description: values.description,
     eventAt: values.eventAt,
   };
@@ -205,11 +206,13 @@ export async function updateEvent(
       entityId: eventId,
       beforeJson: {
         title: existing.title,
+        location: existing.location,
         description: existing.description,
         eventAt: existing.eventAt?.toISOString() ?? null,
       },
       afterJson: {
         title: updated.title,
+        location: updated.location,
         description: updated.description,
         eventAt: updated.eventAt?.toISOString() ?? null,
         allowRepeatWinner: parsed.data.allowRepeatWinner,

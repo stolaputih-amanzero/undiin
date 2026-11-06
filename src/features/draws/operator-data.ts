@@ -20,14 +20,33 @@ import {
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export type AvailablePrizeOption = {
+  prizeId: string;
+  prizeName: string;
+  tier: number;
+  drawOrder: number;
+  imageUrl: string | null;
+  description: string | null;
+  category: string | null;
+  remainingSlots: number;
+  nextSlotId: string;
+  nextSlotNumber: number;
+  eligibleCount: number;
+};
+
 export type OperatorSnapshot = {
   event: { id: string; title: string; status: "LOCKED" | "RUNNING" };
   remainingSlots: number;
+  availablePrizes: AvailablePrizeOption[];
   nextSlot: {
     id: string;
     number: number;
+    prizeId?: string;
     prizeName: string;
+    imageUrl: string | null;
+    description: string | null;
     category: string | null;
+    tier: number;
     strategy: "RANDOM" | "HYBRID";
     eligibleCount: number;
     blocks: string[];
@@ -38,6 +57,9 @@ export type OperatorSnapshot = {
     couponNumber: string;
     holderName: string | null;
     prizeName: string;
+    prizeImageUrl: string | null;
+    prizeDescription: string | null;
+    prizeTier: number;
     slotNumber: number;
     sequenceNo: number;
     strategy: "RANDOM" | "HYBRID";
@@ -48,13 +70,19 @@ export type OperatorSnapshot = {
   } | null;
 };
 
-async function findNextSlot(tx: Transaction, eventId: string) {
+async function findNextSlot(
+  tx: Transaction,
+  eventId: string,
+  preferredPrizeId?: string,
+) {
   const slots = await tx
     .select({
       slotId: prizeSlots.id,
       slotNumber: prizeSlots.slotNumber,
       prizeId: prizes.id,
       prizeName: prizes.name,
+      imageUrl: prizes.imageUrl,
+      description: prizes.description,
       category: prizes.category,
       tier: prizes.tier,
       drawOrder: prizes.drawOrder,
@@ -67,7 +95,7 @@ async function findNextSlot(tx: Transaction, eventId: string) {
     .where(and(eq(prizes.eventId, eventId), eq(prizes.status, "ACTIVE")))
     .orderBy(asc(prizes.drawOrder), asc(prizeSlots.slotNumber));
   if (slots.length === 0) {
-    return { slot: null, remainingSlots: 0 };
+    return { slot: null, remainingSlots: 0, availablePrizes: [] };
   }
 
   const finalizedRows = await tx
@@ -84,14 +112,69 @@ async function findNextSlot(tx: Transaction, eventId: string) {
   const finalizedSlotIds = new Set(
     finalizedRows.flatMap(({ slotId }) => (slotId ? [slotId] : [])),
   );
+
+  const unfinalizedSlots = slots.filter(
+    ({ slotId }) => !finalizedSlotIds.has(slotId),
+  );
+
+  // Group unfinalized slots by prize so operator can pick any prize to draw
+  const prizeMap = new Map<
+    string,
+    {
+      prizeId: string;
+      prizeName: string;
+      tier: number;
+      drawOrder: number;
+      imageUrl: string | null;
+      description: string | null;
+      category: string | null;
+      remainingSlots: number;
+      nextSlotId: string;
+      nextSlotNumber: number;
+      eligibleCount: number;
+    }
+  >();
+
+  unfinalizedSlots.forEach((s) => {
+    if (!prizeMap.has(s.prizeId)) {
+      prizeMap.set(s.prizeId, {
+        prizeId: s.prizeId,
+        prizeName: s.prizeName,
+        tier: s.tier,
+        drawOrder: s.drawOrder,
+        imageUrl: s.imageUrl,
+        description: s.description,
+        category: s.category,
+        remainingSlots: 0,
+        nextSlotId: s.slotId,
+        nextSlotNumber: s.slotNumber,
+        eligibleCount: 0,
+      });
+    }
+    const item = prizeMap.get(s.prizeId)!;
+    item.remainingSlots += 1;
+  });
+
+  const availablePrizes = Array.from(prizeMap.values());
+
+  // Determine which slot to pick:
+  // If operator preferred a specific prizeId, find first available slot of that prize
+  let selectedSlot = unfinalizedSlots[0] ?? null;
+  if (preferredPrizeId) {
+    const match = unfinalizedSlots.find((s) => s.prizeId === preferredPrizeId);
+    if (match) {
+      selectedSlot = match;
+    }
+  }
+
   return {
-    slot: slots.find(({ slotId }) => !finalizedSlotIds.has(slotId)) ?? null,
-    remainingSlots: slots.filter(({ slotId }) => !finalizedSlotIds.has(slotId))
-      .length,
+    slot: selectedSlot,
+    remainingSlots: unfinalizedSlots.length,
+    availablePrizes,
   };
 }
 
-async function findActiveDraw(tx: Transaction, slotId: string) {
+async function findEventActiveDraw(tx: Transaction, eventId: string) {
   const [row] = await tx
     .select({
       id: draws.id,
@@ -99,6 +182,11 @@ async function findActiveDraw(tx: Transaction, slotId: string) {
       couponNumber: coupons.couponNumber,
       holderName: coupons.holderName,
       prizeName: prizes.name,
+      prizeImageUrl: prizes.imageUrl,
+      prizeDescription: prizes.description,
+      prizeTier: prizes.tier,
+      prizeId: prizes.id,
+      prizeSlotId: draws.prizeSlotId,
       slotNumber: prizeSlots.slotNumber,
       sequenceNo: draws.sequenceNo,
       strategy: draws.strategy,
@@ -108,12 +196,13 @@ async function findActiveDraw(tx: Transaction, slotId: string) {
       rejectionReason: draws.rejectionReason,
     })
     .from(draws)
+    .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
     .innerJoin(coupons, eq(draws.couponId, coupons.id))
     .innerJoin(prizes, eq(draws.prizeId, prizes.id))
     .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
     .where(
       and(
-        eq(draws.prizeSlotId, slotId),
+        eq(drawSessions.eventId, eventId),
         inArray(draws.status, ["SELECTED", "CONFIRMED"]),
       ),
     )
@@ -122,13 +211,18 @@ async function findActiveDraw(tx: Transaction, slotId: string) {
   if (!row || (row.status !== "SELECTED" && row.status !== "CONFIRMED")) {
     return null;
   }
-  const selectedBlock = row.policySnapshot.selectedBlock;
+  const selectedBlock = row.policySnapshot?.selectedBlock;
   return {
     id: row.id,
     status: row.status,
     couponNumber: row.couponNumber,
     holderName: row.holderName,
     prizeName: row.prizeName,
+    prizeImageUrl: row.prizeImageUrl,
+    prizeDescription: row.prizeDescription,
+    prizeTier: row.prizeTier,
+    prizeId: row.prizeId,
+    prizeSlotId: row.prizeSlotId,
     slotNumber: row.slotNumber,
     sequenceNo: row.sequenceNo,
     strategy: row.strategy,
@@ -250,6 +344,7 @@ async function getEligibleSummary(
 
 export async function getOperatorSnapshot(
   eventId: string,
+  preferredPrizeId?: string,
 ): Promise<OperatorSnapshot | null> {
   const { db } = await import("../../lib/db");
   return db.transaction(async (tx) => {
@@ -262,29 +357,58 @@ export async function getOperatorSnapshot(
       return null;
     }
 
-    const { slot, remainingSlots } = await findNextSlot(tx, eventId);
+    const activeDraw = await findEventActiveDraw(tx, eventId);
+
+    const { slot, remainingSlots, availablePrizes } = await findNextSlot(
+      tx,
+      eventId,
+      activeDraw?.prizeId ?? preferredPrizeId,
+    );
     if (!slot) {
       return {
         event: { id: event.id, title: event.title, status: event.status },
         remainingSlots,
+        availablePrizes: [],
         nextSlot: null,
         draw: null,
       };
     }
 
     const summary = await getEligibleSummary(tx, eventId, slot);
-    const activeDraw = await findActiveDraw(tx, slot.slotId);
     return {
       event: { id: event.id, title: event.title, status: event.status },
       remainingSlots,
+      availablePrizes,
       nextSlot: {
         id: slot.slotId,
         number: slot.slotNumber,
+        prizeId: slot.prizeId,
         prizeName: slot.prizeName,
+        imageUrl: slot.imageUrl,
+        description: slot.description,
         category: slot.category,
+        tier: slot.tier,
         ...summary,
       },
-      draw: activeDraw,
+      draw: activeDraw
+        ? {
+            id: activeDraw.id,
+            status: activeDraw.status,
+            couponNumber: activeDraw.couponNumber,
+            holderName: activeDraw.holderName,
+            prizeName: activeDraw.prizeName,
+            prizeImageUrl: activeDraw.prizeImageUrl,
+            prizeDescription: activeDraw.prizeDescription,
+            prizeTier: activeDraw.prizeTier,
+            slotNumber: activeDraw.slotNumber,
+            sequenceNo: activeDraw.sequenceNo,
+            strategy: activeDraw.strategy,
+            selectedBlock: activeDraw.selectedBlock,
+            poolSize: activeDraw.poolSize,
+            rejectionCode: activeDraw.rejectionCode,
+            rejectionReason: activeDraw.rejectionReason,
+          }
+        : null,
     };
   });
 }
@@ -293,6 +417,7 @@ export async function startOperatorDraw(input: {
   eventId: string;
   actorId: string;
   idempotencyKey: string;
+  prizeId?: string;
 }): Promise<"STARTED" | "RESUMED" | "NO_MORE_SLOTS"> {
   const { db } = await import("../../lib/db");
   return db.transaction(async (tx) => {
@@ -318,13 +443,14 @@ export async function startOperatorDraw(input: {
       );
     }
 
-    const { slot } = await findNextSlot(tx, event.id);
-    if (!slot) {
-      return "NO_MORE_SLOTS";
-    }
-    const existingDraw = await findActiveDraw(tx, slot.slotId);
+    const existingDraw = await findEventActiveDraw(tx, event.id);
     if (existingDraw) {
       return "RESUMED";
+    }
+
+    const { slot } = await findNextSlot(tx, event.id, input.prizeId);
+    if (!slot) {
+      return "NO_MORE_SLOTS";
     }
 
     let [session] = await tx
@@ -406,6 +532,9 @@ export async function getLatestFinalizedWinner(eventId: string) {
       couponNumber: coupons.couponNumber,
       holderName: coupons.holderName,
       prizeName: prizes.name,
+      prizeImageUrl: prizes.imageUrl,
+      prizeDescription: prizes.description,
+      prizeTier: prizes.tier,
       finalizedAt: draws.finalizedAt,
     })
     .from(draws)
@@ -434,6 +563,26 @@ export async function getEventForPresentation(eventId: string) {
   if (!event) {
     return null;
   }
+
+  const [config] = await db
+    .select({
+      animationConfig: eventConfigs.animationConfig,
+    })
+    .from(eventConfigs)
+    .where(eq(eventConfigs.eventId, eventId))
+    .limit(1);
+
+  const rawAnimation = (config?.animationConfig ?? {}) as {
+    soundEnabled?: boolean;
+    confettiEnabled?: boolean;
+    revealMode?: string;
+  };
+  const animationConfig = {
+    soundEnabled: rawAnimation.soundEnabled ?? true,
+    confettiEnabled: rawAnimation.confettiEnabled ?? true,
+    revealMode: rawAnimation.revealMode ?? "LEFT_TO_RIGHT",
+  };
+
   const latestWinner = await getLatestFinalizedWinner(eventId);
   const [latestDraw] = await db
     .select({
@@ -442,6 +591,9 @@ export async function getEventForPresentation(eventId: string) {
       couponNumber: coupons.couponNumber,
       holderName: coupons.holderName,
       prizeName: prizes.name,
+      prizeImageUrl: prizes.imageUrl,
+      prizeDescription: prizes.description,
+      prizeTier: prizes.tier,
       slotNumber: prizeSlots.slotNumber,
       sequenceNo: draws.sequenceNo,
       strategy: draws.strategy,
@@ -471,5 +623,48 @@ export async function getEventForPresentation(eventId: string) {
       desc(draws.sequenceNo),
     )
     .limit(1);
-  return { event, latestWinner, latestDraw: latestDraw ?? null };
+
+  const finalizedWinners = await db
+    .select({
+      drawId: draws.id,
+      sequenceNo: draws.sequenceNo,
+      prizeId: prizes.id,
+      prizeName: prizes.name,
+      prizeTier: prizes.tier,
+      prizeImageUrl: prizes.imageUrl,
+      couponNumber: coupons.couponNumber,
+      holderName: coupons.holderName,
+      blockKey: coupons.blockKey,
+      slotNumber: prizeSlots.slotNumber,
+      finalizedAt: draws.finalizedAt,
+    })
+    .from(draws)
+    .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
+    .innerJoin(coupons, eq(draws.couponId, coupons.id))
+    .innerJoin(prizes, eq(draws.prizeId, prizes.id))
+    .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
+    .where(and(eq(drawSessions.eventId, eventId), eq(draws.status, "FINALIZED")))
+    .orderBy(asc(prizes.tier), asc(draws.sequenceNo));
+
+  return {
+    event,
+    latestWinner,
+    latestDraw: latestDraw ?? null,
+    finalizedWinners,
+    animationConfig,
+  };
 }
+
+export type FinalizedWinnerItem = {
+  drawId: string;
+  sequenceNo: number;
+  prizeId: string;
+  prizeName: string;
+  prizeTier: number;
+  prizeImageUrl: string | null;
+  couponNumber: string;
+  holderName: string | null;
+  blockKey: string | null;
+  slotNumber: number;
+  finalizedAt: Date | string | null;
+};

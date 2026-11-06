@@ -2,15 +2,25 @@
 
 import {
   Award,
+  EyeOff,
+  Gift,
   Maximize,
   Minimize,
   RotateCcw,
   Sparkles,
   Trophy,
+  Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PresentationCelebrationCanvas } from "./celebration-canvas";
 import { RollingReveal } from "./rolling-reveal";
+import {
+  getAudioContext,
+  playOrchestralFanfare,
+  playReelTickSound,
+} from "./sound-effects";
 import type { getEventForPresentation } from "./operator-data";
 
 type PresentationSnapshot = NonNullable<
@@ -22,21 +32,37 @@ type Props = {
   initialSnapshot: PresentationSnapshot;
 };
 
-const CONFETTI_PIECES = Array.from({ length: 36 }, (_, index) => ({
-  id: index,
-  left: `${(index * 97) % 100}%`,
-  delay: `${((index * 17) % 30) * 0.12}s`,
-  duration: `${3.6 + ((index * 13) % 25) * 0.12}s`,
-  colorIndex: (index % 5) + 1,
-}));
-
 export function PresentationLive({ eventId, initialSnapshot }: Props) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
-  const lastDrawId = useRef(initialSnapshot.latestDraw?.id ?? null);
-  const [freshDrawId, setFreshDrawId] = useState<string | null>(null);
+  const [completedDrawIds, setCompletedDrawIds] = useState<Set<string>>(() => {
+    const set = new Set<string>();
+    if (
+      initialSnapshot.latestDraw?.id &&
+      (initialSnapshot.latestDraw.status === "FINALIZED" ||
+        initialSnapshot.latestDraw.status === "CONFIRMED")
+    ) {
+      set.add(initialSnapshot.latestDraw.id);
+    }
+    return set;
+  });
+
+  const [soundMuted, setSoundMuted] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [confettiBurst, setConfettiBurst] = useState<number>(0);
+  const [simulationActive, setSimulationActive] = useState(false);
+  const [simulationKey, setSimulationKey] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [controlError, setControlError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+
+  // Auto unlock Web Audio on first user interaction with the presentation window
+  const unlockAudio = useCallback(() => {
+    try {
+      getAudioContext();
+    } catch {
+      // Audio autoplay policy handled
+    }
+  }, []);
 
   const refresh = useCallback(
     async (signal: AbortSignal) => {
@@ -45,7 +71,8 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
         signal,
       });
       const body = (await response.json()) as
-        PresentationSnapshot | { error?: string };
+        | PresentationSnapshot
+        | { error?: string };
       if (!response.ok) {
         throw new Error(
           "error" in body && body.error
@@ -54,13 +81,6 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
         );
       }
       const nextSnapshot = body as PresentationSnapshot;
-      if (
-        nextSnapshot.latestDraw?.status === "SELECTED" &&
-        nextSnapshot.latestDraw.id !== lastDrawId.current
-      ) {
-        setFreshDrawId(nextSnapshot.latestDraw.id);
-      }
-      lastDrawId.current = nextSnapshot.latestDraw?.id ?? null;
       setSnapshot(nextSnapshot);
       setSyncError(null);
     },
@@ -110,47 +130,68 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
       document.removeEventListener("fullscreenchange", updateFullscreen);
   }, []);
 
-  const { event, latestDraw, latestWinner } = snapshot;
+  const { event, latestDraw, latestWinner, animationConfig } = snapshot;
+  const finalizedWinners = snapshot.finalizedWinners ?? [];
   const activeDraw =
     latestDraw?.status === "SELECTED" || latestDraw?.status === "CONFIRMED"
       ? latestDraw
       : null;
   const rejected = latestDraw?.status === "REJECTED";
   const finalized = latestDraw?.status === "FINALIZED" ? latestWinner : null;
-  const displayedWinner = activeDraw
-    ? {
+
+  const displayedWinner = useMemo(() => {
+    if (activeDraw) {
+      return {
         id: activeDraw.id,
         number: activeDraw.couponNumber ?? "—",
         holderName: activeDraw.holderName,
         prizeName: activeDraw.prizeName,
+        prizeImageUrl: activeDraw.prizeImageUrl,
+        prizeDescription: activeDraw.prizeDescription,
+        prizeTier: activeDraw.prizeTier,
         status: activeDraw.status,
         selectedBlock: activeDraw.selectedBlock,
-      }
-    : finalized
-      ? {
-          id: finalized.drawId,
-          number: finalized.couponNumber,
-          holderName: finalized.holderName,
-          prizeName: finalized.prizeName,
-          status: "FINALIZED" as const,
-          selectedBlock: latestDraw?.selectedBlock ?? null,
-        }
-      : null;
+      };
+    }
+    if (finalized) {
+      return {
+        id: finalized.drawId,
+        number: finalized.couponNumber,
+        holderName: finalized.holderName,
+        prizeName: finalized.prizeName,
+        prizeImageUrl: finalized.prizeImageUrl,
+        prizeDescription: finalized.prizeDescription,
+        prizeTier: finalized.prizeTier,
+        status: "FINALIZED" as const,
+        selectedBlock: latestDraw?.selectedBlock ?? null,
+      };
+    }
+    return null;
+  }, [activeDraw, finalized, latestDraw?.selectedBlock]);
 
-  const isCelebration =
-    displayedWinner?.status === "FINALIZED" ||
-    displayedWinner?.status === "CONFIRMED";
+  // Draw is currently rolling its suspense reel (either genuine live draw or on-demand simulation)
+  const isRolling = displayedWinner
+    ? simulationActive ||
+      (displayedWinner.status === "SELECTED" &&
+        !completedDrawIds.has(displayedWinner.id))
+    : false;
+
+  const isResultsVisible = showResults && !isRolling;
+
   const stageMode = displayedWinner
-    ? displayedWinner.status === "FINALIZED"
-      ? "finalized"
-      : displayedWinner.status === "CONFIRMED"
-        ? "confirmed"
-        : "selected"
+    ? isRolling
+      ? "selected"
+      : displayedWinner.status === "FINALIZED"
+        ? "finalized"
+        : displayedWinner.status === "CONFIRMED"
+          ? "confirmed"
+          : "selected"
     : rejected
       ? "rejected"
       : "standby";
 
   async function toggleFullscreen() {
+    unlockAudio();
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
@@ -168,40 +209,173 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
     }
   }
 
+  function toggleSound() {
+    unlockAudio();
+    setSoundMuted((prev) => !prev);
+  }
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key === "h" || e.key === "H") {
+        e.preventDefault();
+        setShowResults((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setShowResults(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const triggerConfetti = useCallback(() => {
+    if (animationConfig?.confettiEnabled ?? true) {
+      setConfettiBurst((prev) => prev + 1);
+    }
+  }, [animationConfig?.confettiEnabled]);
+
+  const lastObservedStatusRef = useRef<string | null>(
+    initialSnapshot.latestDraw?.status ?? null,
+  );
+  const lastObservedDrawIdRef = useRef<string | null>(
+    initialSnapshot.latestDraw?.id ?? null,
+  );
+
+  useEffect(() => {
+    const currentDrawId = latestDraw?.id ?? null;
+    const currentStatus = latestDraw?.status ?? null;
+
+    if (currentDrawId !== lastObservedDrawIdRef.current) {
+      lastObservedDrawIdRef.current = currentDrawId;
+      lastObservedStatusRef.current = currentStatus;
+      return;
+    }
+
+    // Same draw, but operator transitioned status to CONFIRMED or FINALIZED
+    if (
+      currentStatus !== lastObservedStatusRef.current &&
+      (currentStatus === "CONFIRMED" || currentStatus === "FINALIZED")
+    ) {
+      lastObservedStatusRef.current = currentStatus;
+      triggerConfetti();
+      if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+        playOrchestralFanfare();
+      }
+    }
+  }, [
+    latestDraw?.id,
+    latestDraw?.status,
+    triggerConfetti,
+    soundMuted,
+    animationConfig?.soundEnabled,
+  ]);
+
+  const handleDigitStop = useCallback(() => {
+    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+      playReelTickSound();
+    }
+  }, [soundMuted, animationConfig?.soundEnabled]);
+
+  const handleComplete = useCallback(() => {
+    setSimulationActive(false);
+    if (displayedWinner) {
+      setCompletedDrawIds((prev) => new Set(prev).add(displayedWinner.id));
+    }
+    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+      playOrchestralFanfare();
+    }
+    triggerConfetti();
+  }, [displayedWinner, soundMuted, animationConfig, triggerConfetti]);
+
+  const handleReplaySimulation = () => {
+    unlockAudio();
+    setSimulationKey((prev) => prev + 1);
+    setSimulationActive(true);
+  };
+
   return (
-    <main className={`presentation-page stage-${stageMode}`}>
+    <main
+      className={`presentation-page stage-${stageMode}`}
+      onClick={unlockAudio}
+    >
       <div className="presentation-spotlight" aria-hidden="true" />
-      {isCelebration && (
-        <div className="presentation-confetti" aria-hidden="true">
-          {CONFETTI_PIECES.map((piece) => (
-            <span
-              className={`confetti-piece confetti-color-${piece.colorIndex}`}
-              key={piece.id}
-              style={
-                {
-                  "--confetti-left": piece.left,
-                  "--confetti-delay": piece.delay,
-                  "--confetti-duration": piece.duration,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-      )}
+      <PresentationCelebrationCanvas
+        burstId={confettiBurst}
+        soundEnabled={!soundMuted && (animationConfig?.soundEnabled ?? true)}
+        tier={displayedWinner?.prizeTier ?? latestDraw?.prizeTier}
+      />
 
       <div className="presentation-topline">
         <span className="presentation-demo">
           <span /> LIVE STAGE · LAYAR PRESENTASI RESMI
         </span>
-        <button
-          aria-label={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
-          className="presentation-fullscreen"
-          onClick={() => void toggleFullscreen()}
-          title={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
-          type="button"
-        >
-          {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-        </button>
+        <div className="presentation-topline-actions">
+          <button
+            aria-label={
+              isResultsVisible
+                ? "Sembunyikan rekap hasil pemenang undian"
+                : "Tampilkan rekap hasil pemenang undian"
+            }
+            className={`presentation-topline-btn presentation-results-btn ${
+              isResultsVisible ? "results-active" : ""
+            }`}
+            onClick={() => setShowResults((prev) => !prev)}
+            title="Tampilkan / Sembunyikan Rekap Hasil Undian (Tekan H)"
+            type="button"
+          >
+            {isResultsVisible ? <EyeOff size={16} /> : <Trophy size={16} />}
+            <span>
+              {isResultsVisible
+                ? "Tutup Rekap"
+                : `Rekap Pemenang (${finalizedWinners.length})`}
+            </span>
+            <span className="presentation-key-hint">H</span>
+          </button>
+          {displayedWinner && (
+            <button
+              aria-label="Uji simulasi animasi undian panggung"
+              className="presentation-topline-btn presentation-simulate-btn"
+              disabled={isRolling}
+              onClick={handleReplaySimulation}
+              title="Uji simulasi animasi rolling reveal nomor pemenang"
+              type="button"
+            >
+              <RotateCcw className={isRolling ? "spin" : ""} size={16} />
+              <span>{isRolling ? "Memutar..." : "Simulasi Putar"}</span>
+            </button>
+          )}
+          <button
+            aria-label={
+              soundMuted ? "Aktifkan audio panggung" : "Bisukan audio panggung"
+            }
+            className={`presentation-topline-btn presentation-sound-btn ${
+              soundMuted ? "sound-muted" : "sound-active"
+            }`}
+            onClick={toggleSound}
+            title={
+              soundMuted ? "Aktifkan audio panggung" : "Bisukan audio panggung"
+            }
+            type="button"
+          >
+            {soundMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            <span>{soundMuted ? "Audio Bisu" : "Audio Panggung Aktif"}</span>
+          </button>
+          <button
+            aria-label={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
+            className="presentation-topline-btn presentation-fullscreen"
+            onClick={() => void toggleFullscreen()}
+            title={fullscreen ? "Keluar dari layar penuh" : "Layar penuh"}
+            type="button"
+          >
+            {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
+        </div>
       </div>
 
       <div className="presentation-content">
@@ -214,9 +388,11 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
 
         <p className="presentation-overline">
           {activeDraw
-            ? activeDraw.status === "SELECTED"
-              ? "HASIL TERPILIH · MENUNGGU KONFIRMASI"
-              : "HASIL DIKONFIRMASI · SIAP DISAHKAN"
+            ? isRolling
+              ? "MEMUTAR NOMOR ACAK · MEMILIH PEMENANG"
+              : activeDraw.status === "SELECTED"
+                ? "HASIL TERPILIH · MENUNGGU KONFIRMASI"
+                : "HASIL DIKONFIRMASI · SIAP DISAHKAN"
             : rejected
               ? "HASIL DITOLAK · MENUNGGU UNDIAN ULANG"
               : event.status === "RUNNING"
@@ -250,50 +426,85 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
               : "MENUNGGU SESI UNDIAN DIMULAI"}
         </div>
 
+        {displayedWinner?.prizeDescription && (
+          <p className="presentation-prize-desc">
+            {displayedWinner.prizeDescription}
+          </p>
+        )}
+
+        {displayedWinner?.prizeImageUrl && (
+          <div className="presentation-prize-image-wrap">
+            <img
+              alt={displayedWinner.prizeName}
+              className="presentation-prize-image"
+              src={displayedWinner.prizeImageUrl}
+            />
+          </div>
+        )}
+
         {displayedWinner ? (
           <>
             <div className="presentation-reel-stage">
               <RollingReveal
                 className="presentation-number"
-                key={displayedWinner.id}
-                mode={freshDrawId === displayedWinner.id ? "full" : "recovery"}
+                key={`${displayedWinner.id}-${simulationKey}`}
+                mode={isRolling ? "full" : "recovery"}
                 number={displayedWinner.number}
+                onComplete={handleComplete}
+                onDigitStop={handleDigitStop}
+                tier={displayedWinner.prizeTier}
               />
             </div>
 
-            <div className="presentation-winner">
-              <span className="presentation-winner-kicker">
-                {displayedWinner.status === "FINALIZED" ? (
-                  <>
-                    <Award size={16} /> Selamat kepada Pemenang Resmi
-                  </>
-                ) : displayedWinner.status === "CONFIRMED" ? (
-                  <>
-                    <Sparkles size={16} /> Terverifikasi · Menunggu Pengesahan
-                  </>
-                ) : (
-                  "Hasil Terpilih · Sedang Diverifikasi"
-                )}
-              </span>
-              <strong>
-                {displayedWinner.holderName || displayedWinner.number}
-              </strong>
-              <div className="presentation-winner-badges">
-                <small className="presentation-winner-prize">
-                  <Trophy size={15} /> Pemenang {displayedWinner.prizeName}
-                </small>
-                {displayedWinner.holderName && (
-                  <small className="presentation-winner-coupon">
-                    Kupon #{displayedWinner.number}
-                  </small>
-                )}
-                {displayedWinner.selectedBlock && (
-                  <small className="presentation-winner-coupon">
-                    Blok {displayedWinner.selectedBlock}
-                  </small>
-                )}
+            {isRolling ? (
+              <div className="presentation-rolling-card">
+                <div className="presentation-rolling-badge">
+                  <Sparkles className="presentation-spin-icon" size={20} />
+                  <span>MEMUTAR NOMOR ACAK...</span>
+                </div>
+                <p className="presentation-rolling-hint">
+                  {displayedWinner.prizeTier === 1
+                    ? "★ PENGUNDIAN HADIAH UTAMA (GRAND PRIZE) ★"
+                    : displayedWinner.prizeTier === 2
+                      ? "★ PENGUNDIAN HADIAH UTAMA ★"
+                      : "Menentukan kupon pemenang beruntung..."}
+                </p>
               </div>
-            </div>
+            ) : (
+              <div className="presentation-winner presentation-winner-revealed">
+                <span className="presentation-winner-kicker">
+                  {displayedWinner.status === "FINALIZED" ? (
+                    <>
+                      <Award size={16} /> Selamat kepada Pemenang Resmi
+                    </>
+                  ) : displayedWinner.status === "CONFIRMED" ? (
+                    <>
+                      <Sparkles size={16} /> Terverifikasi · Menunggu Pengesahan
+                    </>
+                  ) : (
+                    "Hasil Terpilih · Sedang Diverifikasi"
+                  )}
+                </span>
+                <strong>
+                  {displayedWinner.holderName || displayedWinner.number}
+                </strong>
+                <div className="presentation-winner-badges">
+                  <small className="presentation-winner-prize">
+                    <Trophy size={15} /> Pemenang {displayedWinner.prizeName}
+                  </small>
+                  {displayedWinner.holderName && (
+                    <small className="presentation-winner-coupon">
+                      Kupon #{displayedWinner.number}
+                    </small>
+                  )}
+                  {displayedWinner.selectedBlock && (
+                    <small className="presentation-winner-coupon">
+                      Blok {displayedWinner.selectedBlock}
+                    </small>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="presentation-winner presentation-standby-card">
@@ -330,6 +541,115 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
         <p className="presentation-sync-error" role="alert">
           {controlError}
         </p>
+      )}
+
+      {/* OVERLAY REKAP HASIL UNDIAN (VIEW / HIDE) */}
+      {isResultsVisible && (
+        <div
+          aria-label="Rekap Hasil Undian Resmi"
+          aria-modal="true"
+          className="presentation-results-backdrop"
+          onClick={() => setShowResults(false)}
+          role="dialog"
+        >
+          <div
+            className="presentation-results-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="presentation-results-header">
+              <div className="presentation-results-titles">
+                <span className="presentation-results-eyebrow">
+                  <Trophy size={14} /> REKAP HASIL RESMI · {event.title}
+                </span>
+                <h2>Daftar Pemenang Disahkan</h2>
+                <span className="presentation-results-count-pill">
+                  {finalizedWinners.length} Hadiah Telah Disahkan
+                </span>
+              </div>
+              <button
+                className="presentation-results-close-btn"
+                onClick={() => setShowResults(false)}
+                title="Tutup Rekap (Esc / H)"
+                type="button"
+              >
+                <X size={18} />
+                <span>Tutup [Esc]</span>
+              </button>
+            </div>
+
+            <div className="presentation-results-body">
+              {finalizedWinners.length === 0 ? (
+                <div className="presentation-results-empty">
+                  <div className="presentation-empty-icon">
+                    <Trophy size={42} />
+                  </div>
+                  <strong>Belum ada hadiah yang difinalisasi</strong>
+                  <p>
+                    Setiap kupon yang diundi dan disahkan oleh operator akan
+                    otomatis tercatat dan dapat dilihat di sini.
+                  </p>
+                </div>
+              ) : (
+                <div className="presentation-results-grid">
+                  {finalizedWinners.map((w) => (
+                    <div
+                      className={`presentation-winner-card tier-${w.prizeTier}`}
+                      key={w.drawId}
+                    >
+                      <div className="presentation-winner-card-top">
+                        <span
+                          className={`presentation-tier-tag tier-${w.prizeTier}`}
+                        >
+                          Tier {w.prizeTier}
+                        </span>
+                        <span className="presentation-winner-seq">
+                          Undian #{w.sequenceNo}
+                        </span>
+                      </div>
+
+                      <div className="presentation-winner-prize-info">
+                        {w.prizeImageUrl ? (
+                          <img
+                            alt={w.prizeName}
+                            className="presentation-winner-prize-thumb"
+                            src={w.prizeImageUrl}
+                          />
+                        ) : (
+                          <span className="presentation-winner-prize-fallback">
+                            <Gift size={18} />
+                          </span>
+                        )}
+                        <strong className="presentation-winner-prize-title">
+                          {w.prizeName}
+                        </strong>
+                      </div>
+
+                      <div className="presentation-winner-coupon-box">
+                        <span className="presentation-winner-coupon-label">
+                          NOMOR KUPON PEMENANG
+                        </span>
+                        <span className="presentation-winner-coupon-val">
+                          {w.couponNumber}
+                        </span>
+                      </div>
+
+                      <div className="presentation-winner-footer">
+                        <span className="presentation-winner-holder">
+                          {w.holderName || "Pemegang Kupon"}
+                        </span>
+                        {w.blockKey && (
+                          <span className="presentation-winner-block-tag">
+                            Blok {w.blockKey}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

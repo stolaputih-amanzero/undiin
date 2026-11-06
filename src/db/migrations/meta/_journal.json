@@ -43,6 +43,27 @@
       "when": 1793834124166,
       "tag": "0005_draw_lifecycle_rejection_code",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793869548188,
+      "tag": "0006_sad_bruce_banner",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793874479687,
+      "tag": "0007_mysterious_speed",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793904019350,
+      "tag": "0008_sad_dagger",
+      "breakpoints": true
     }
   ]
 }

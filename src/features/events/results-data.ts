@@ -27,6 +27,7 @@ export async function getEventResults(eventId: string) {
         title: events.title,
         status: events.status,
         eventAt: events.eventAt,
+        location: events.location,
         completedAt: events.completedAt,
       })
       .from(events)
@@ -55,6 +56,7 @@ export async function getEventResults(eventId: string) {
         slotNumber: prizeSlots.slotNumber,
         couponNumber: coupons.couponNumber,
         holderName: coupons.holderName,
+        photoUrl: winners.photoUrl,
         finalizedAt: draws.finalizedAt,
         createdAt: winners.createdAt,
         strategy: draws.strategy,

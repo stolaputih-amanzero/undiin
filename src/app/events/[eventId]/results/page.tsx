@@ -16,6 +16,7 @@ import { getEventCompletionPreflight } from "@/features/events/completion";
 import { getEventResults } from "@/features/events/results-data";
 import { VoidWinnerForm } from "@/features/events/void-winner-form";
 import { ArchiveEventForm } from "@/features/events/archive-event-form";
+import { WinnerPhotoUpload } from "@/features/events/winner-photo-upload";
 
 type Props = {
   params: Promise<{ eventId: string }>;
@@ -147,6 +148,7 @@ export default async function EventResultsPage({ params }: Props) {
             <table className="events-table results-table">
               <thead>
                 <tr>
+                  <th>FOTO DOKUMENTASI</th>
                   <th>HADIAH</th>
                   <th>SLOT</th>
                   <th>NOMOR KUPON</th>
@@ -161,6 +163,16 @@ export default async function EventResultsPage({ params }: Props) {
               <tbody>
                 {eventWinners.map((winner) => (
                   <tr key={winner.id}>
+                    <td>
+                      <WinnerPhotoUpload
+                        canEdit={canComplete || canCorrectResults}
+                        eventId={eventId}
+                        holderName={winner.holderName}
+                        initialPhotoUrl={winner.photoUrl}
+                        prizeName={winner.prizeName}
+                        winnerId={winner.id}
+                      />
+                    </td>
                     <td>{winner.prizeName}</td>
                     <td>{winner.slotNumber ?? "—"}</td>
                     <td>

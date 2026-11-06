@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { asc, count, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Gift } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
-import { PrizeEditor } from "@/features/prizes/prize-management";
+import {
+  ConfiguredPrizesByTier,
+  PrizeCreateSection,
+  PrizeReorderBar,
+} from "@/features/prizes/prize-management";
 import { events, prizes, prizeSlots } from "@/db/schema";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth/require-role";
@@ -12,12 +16,6 @@ import { requireRole } from "@/lib/auth/require-role";
 type Props = {
   params: Promise<{ eventId: string }>;
 };
-
-const prizeStatusLabels = {
-  ACTIVE: "Aktif",
-  INACTIVE: "Nonaktif",
-  COMPLETED: "Selesai",
-} as const;
 
 export default async function EventPrizesPage({ params }: Props) {
   await requireRole(["ADMIN", "SUPER_ADMIN"]);
@@ -52,6 +50,10 @@ export default async function EventPrizesPage({ params }: Props) {
   const totalActiveSlots = prizeRows
     .filter((prize) => prize.status === "ACTIVE")
     .reduce((total, prize) => total + (slotCounts.get(prize.id) ?? 0), 0);
+  const nextDrawOrder =
+    prizeRows.length > 0
+      ? Math.max(...prizeRows.map((p) => p.drawOrder)) + 1
+      : 1;
 
   return (
     <AppShell>
@@ -75,15 +77,10 @@ export default async function EventPrizesPage({ params }: Props) {
       <EventSubnav active="prizes" eventId={event.id} status={event.status} />
 
       {canEdit && (
-        <section className="panel prize-create-panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">HADIAH BARU</p>
-              <h2>Tambahkan hadiah</h2>
-            </div>
-          </div>
-          <PrizeEditor eventId={eventId} />
-        </section>
+        <PrizeCreateSection
+          defaultDrawOrder={nextDrawOrder}
+          eventId={eventId}
+        />
       )}
 
       <section className="panel prize-list-panel">
@@ -92,62 +89,22 @@ export default async function EventPrizesPage({ params }: Props) {
             <p className="eyebrow">DAFTAR HADIAH</p>
             <h2>Hadiah terkonfigurasi</h2>
           </div>
-          <span className="readiness-score">{prizeRows.length}</span>
+          <span className="readiness-score">{prizeRows.length} hadiah</span>
         </div>
-        {prizeRows.length ? (
-          <div className="prize-management-list">
-            {prizeRows.map((prize) => {
-              const slotCount = slotCounts.get(prize.id) ?? 0;
-              return (
-                <article className="prize-management-item" key={prize.id}>
-                  <div className="prize-management-heading">
-                    <span className="detail-prize-icon">
-                      <Gift size={16} />
-                    </span>
-                    <div>
-                      <h3>{prize.name}</h3>
-                      <p>
-                        {prize.category || "Tanpa kategori"} · Tier {prize.tier}{" "}
-                        · Urutan {prize.drawOrder}
-                      </p>
-                    </div>
-                    <span
-                      className={`status-pill status-${prize.status.toLowerCase()}`}
-                    >
-                      <span />
-                      {prizeStatusLabels[prize.status]}
-                    </span>
-                  </div>
-                  <p className="prize-slot-summary">
-                    {slotCount} dari {prize.quantity} slot tersimpan
-                    {slotCount > 0
-                      ? ` · Slot #1–#${slotCount}`
-                      : " · Slot belum dibuat"}
-                  </p>
-                  {canEdit && prize.status !== "COMPLETED" ? (
-                    <PrizeEditor
-                      eventId={eventId}
-                      prize={{
-                        ...prize,
-                        slotCount,
-                      }}
-                    />
-                  ) : (
-                    <p className="event-locked-note">
-                      {prize.status === "COMPLETED"
-                        ? "Hadiah yang sudah selesai tidak dapat diubah."
-                        : "Hadiah tidak dapat diubah setelah acara dikunci."}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="event-description">
-            Belum ada hadiah. Tambahkan hadiah agar acara dapat lolos preflight.
-          </p>
-        )}
+        <PrizeReorderBar
+          canEdit={canEdit}
+          eventId={eventId}
+          totalPrizes={prizeRows.length}
+        />
+        <ConfiguredPrizesByTier
+          canEdit={canEdit}
+          defaultDrawOrder={nextDrawOrder}
+          eventId={eventId}
+          prizes={prizeRows.map((prize) => ({
+            ...prize,
+            slotCount: slotCounts.get(prize.id) ?? 0,
+          }))}
+        />
       </section>
       {!canEdit && (
         <p className="event-locked-note">

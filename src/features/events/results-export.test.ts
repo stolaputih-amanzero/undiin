@@ -14,6 +14,7 @@ describe("event result export formatting", () => {
       title: '=SUM("formula")',
       status: "COMPLETED" as const,
       eventAt: null,
+      location: "Gedung Serbaguna",
       completedAt: new Date("2026-11-05T00:00:00.000Z"),
     },
     summary: {
@@ -39,6 +40,7 @@ describe("event result export formatting", () => {
         slot: 1,
         couponNumber: "0007",
         participant: '\t=HYPERLINK("https://example.test")',
+        photoUrl: null,
         strategy: "RANDOM" as const,
         selectedBlock: null,
         status: "FINALIZED" as const,
@@ -53,6 +55,7 @@ describe("event result export formatting", () => {
         slot: 1,
         couponNumber: "0008",
         participant: "Peserta ditolak",
+        photoUrl: null,
         strategy: "RANDOM" as const,
         selectedBlock: "Blok A",
         status: "REJECTED" as const,

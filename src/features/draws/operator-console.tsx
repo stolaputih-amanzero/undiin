@@ -15,7 +15,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { OperatorSnapshot } from "./operator-data";
 import { RollingReveal } from "./rolling-reveal";
@@ -34,6 +34,12 @@ const rejectionReasons = [
 
 export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
+  const [selectedPrizeId, setSelectedPrizeId] = useState<string | null>(
+    initialSnapshot.nextSlot?.prizeId ?? null,
+  );
+  const selectedPrizeIdRef = useRef<string | null>(
+    initialSnapshot.nextSlot?.prizeId ?? null,
+  );
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [freshDrawId, setFreshDrawId] = useState<string | null>(null);
@@ -43,21 +49,50 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   const [reasonNote, setReasonNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    const response = await fetch(`/api/events/${eventId}/operator`, {
-      cache: "no-store",
-    });
-    const body = (await response.json()) as
-      OperatorSnapshot | { error?: string };
-    if (!response.ok) {
-      throw new Error(
-        "error" in body && body.error
-          ? body.error
-          : "Status undian tidak dapat dimuat.",
-      );
-    }
-    setSnapshot(body as OperatorSnapshot);
-  }, [eventId]);
+  const refresh = useCallback(
+    async (targetPrizeId?: string | null) => {
+      const activePrizeId =
+        targetPrizeId !== undefined
+          ? targetPrizeId
+          : selectedPrizeIdRef.current;
+      const url = activePrizeId
+        ? `/api/events/${eventId}/operator?prizeId=${encodeURIComponent(activePrizeId)}`
+        : `/api/events/${eventId}/operator`;
+      const response = await fetch(url, {
+        cache: "no-store",
+      });
+      const body = (await response.json()) as
+        | OperatorSnapshot
+        | { error?: string };
+      if (!response.ok) {
+        throw new Error(
+          "error" in body && body.error
+            ? body.error
+            : "Status undian tidak dapat dimuat.",
+        );
+      }
+      const nextSnapshot = body as OperatorSnapshot;
+      setSnapshot(nextSnapshot);
+
+      if (nextSnapshot.draw) {
+        const drawPrizeId = nextSnapshot.nextSlot?.prizeId;
+        if (drawPrizeId && drawPrizeId !== selectedPrizeIdRef.current) {
+          selectedPrizeIdRef.current = drawPrizeId;
+          setSelectedPrizeId(drawPrizeId);
+        }
+      } else if (
+        nextSnapshot.nextSlot?.prizeId &&
+        (!selectedPrizeIdRef.current ||
+          !nextSnapshot.availablePrizes.some(
+            (p) => p.prizeId === selectedPrizeIdRef.current,
+          ))
+      ) {
+        selectedPrizeIdRef.current = nextSnapshot.nextSlot.prizeId;
+        setSelectedPrizeId(nextSnapshot.nextSlot.prizeId);
+      }
+    },
+    [eventId],
+  );
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -74,6 +109,13 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
     return () => window.clearInterval(timer);
   }, [busy, refresh]);
 
+  async function handleSelectPrize(prizeId: string) {
+    if (busy || prizeId === selectedPrizeId) return;
+    setSelectedPrizeId(prizeId);
+    selectedPrizeIdRef.current = prizeId;
+    await refresh(prizeId);
+  }
+
   async function sendAction(url: string, body?: unknown): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -87,15 +129,17 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
         error?: string;
         drawOutcome?: string;
         draw?: { id?: string } | null;
+        activeDraw?: { id?: string } | null;
       };
       if (!response.ok) {
         throw new Error(result.error ?? "Tindakan tidak dapat diproses.");
       }
+      const createdDrawId = result.activeDraw?.id ?? result.draw?.id;
       if (
         result.drawOutcome === "STARTED" &&
-        typeof result.draw?.id === "string"
+        typeof createdDrawId === "string"
       ) {
-        setFreshDrawId(result.draw.id);
+        setFreshDrawId(createdDrawId);
       }
       await refresh();
       return true;
@@ -117,6 +161,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   function startDraw() {
     return sendAction(`/api/events/${eventId}/operator`, {
       idempotencyKey: crypto.randomUUID(),
+      prizeId: selectedPrizeId ?? snapshot.nextSlot?.prizeId ?? undefined,
     });
   }
 
@@ -237,6 +282,58 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
             </div>
           )}
 
+          {!draw && snapshot.availablePrizes.length > 1 && (
+            <div className="operator-prize-selector-card">
+              <div className="operator-prize-selector-header">
+                <span className="operator-prize-selector-title">
+                  <Gift size={16} /> PILIH HADIAH YANG AKAN DIUNDI:
+                </span>
+                <span className="operator-prize-selector-count">
+                  {snapshot.availablePrizes.length} hadiah tersedia
+                </span>
+              </div>
+              <div className="operator-prize-select-row">
+                <select
+                  aria-label="Pilih hadiah undian"
+                  className="operator-prize-dropdown"
+                  disabled={busy}
+                  onChange={(e) => void handleSelectPrize(e.target.value)}
+                  value={selectedPrizeId ?? snapshot.nextSlot?.prizeId ?? ""}
+                >
+                  {snapshot.availablePrizes.map((p) => (
+                    <option key={p.prizeId} value={p.prizeId}>
+                      Tier {p.tier} — {p.prizeName} ({p.remainingSlots} slot tersisa)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="operator-prize-chips">
+                {snapshot.availablePrizes.map((p) => {
+                  const isSelected =
+                    (selectedPrizeId ?? snapshot.nextSlot?.prizeId) ===
+                    p.prizeId;
+                  return (
+                    <button
+                      className={`operator-prize-chip ${isSelected ? "selected" : ""}`}
+                      disabled={busy}
+                      key={p.prizeId}
+                      onClick={() => void handleSelectPrize(p.prizeId)}
+                      type="button"
+                    >
+                      <span className={`operator-chip-tier tier-${p.tier}`}>
+                        Tier {p.tier}
+                      </span>
+                      <span className="operator-chip-name">{p.prizeName}</span>
+                      <span className="operator-chip-slots">
+                        {p.remainingSlots} slot
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <p className="eyebrow">
             {draw
               ? draw.status === "SELECTED"
@@ -281,6 +378,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                       key={draw.id}
                       mode={freshDrawId === draw.id ? "operator" : "recovery"}
                       number={draw.couponNumber}
+                      tier={draw.prizeTier ?? nextSlot?.tier}
                     />
                     {draw.holderName && (
                       <strong className="operator-holder-name">
@@ -295,11 +393,38 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                         Blok terpilih: {draw.selectedBlock}
                       </span>
                     )}
+                    {draw.prizeImageUrl && (
+                      <div className="operator-prize-preview">
+                        <img
+                          alt={draw.prizeName}
+                          className="operator-prize-thumb"
+                          src={draw.prizeImageUrl}
+                        />
+                        {draw.prizeDescription && (
+                          <small className="operator-prize-desc">
+                            {draw.prizeDescription}
+                          </small>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="operator-ready-box">
-                    <Trophy size={28} />
+                    {nextSlot.imageUrl ? (
+                      <img
+                        alt={nextSlot.prizeName}
+                        className="operator-prize-thumb-lg"
+                        src={nextSlot.imageUrl}
+                      />
+                    ) : (
+                      <Trophy size={28} />
+                    )}
                     <strong>Siap mengundi {nextSlot.prizeName}</strong>
+                    {nextSlot.description && (
+                      <span className="operator-prize-desc-badge">
+                        {nextSlot.description}
+                      </span>
+                    )}
                     <small>
                       Pemenang dipilih secara kriptografis di server sebelum
                       animasi reel diputar di layar panggung.

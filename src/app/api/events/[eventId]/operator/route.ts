@@ -15,9 +15,10 @@ type RouteContext = {
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const bodySchema = z.object({
   idempotencyKey: z.string().uuid(),
+  prizeId: z.string().uuid().optional(),
 });
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   const authorization = await authorizeDrawLifecycle();
   if (authorization.response) {
     return authorization.response;
@@ -28,8 +29,13 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json({ error: "ID acara tidak valid." }, { status: 400 });
   }
 
+  const url = new URL(request.url);
+  const prizeIdParam = url.searchParams.get("prizeId");
+  const preferredPrizeId =
+    prizeIdParam && uuidPattern.test(prizeIdParam) ? prizeIdParam : undefined;
+
   try {
-    const snapshot = await getOperatorSnapshot(eventId);
+    const snapshot = await getOperatorSnapshot(eventId, preferredPrizeId);
     if (!snapshot) {
       return Response.json(
         { error: "Acara tidak ditemukan atau belum dikunci." },
@@ -66,7 +72,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return Response.json(
-      { error: "Kunci idempotensi tidak valid." },
+      { error: "Kunci idempotensi atau ID hadiah tidak valid." },
       { status: 400 },
     );
   }
@@ -76,8 +82,9 @@ export async function POST(request: Request, { params }: RouteContext) {
       eventId,
       actorId: authorization.actorId,
       idempotencyKey: parsed.data.idempotencyKey,
+      prizeId: parsed.data.prizeId,
     });
-    const snapshot = await getOperatorSnapshot(eventId);
+    const snapshot = await getOperatorSnapshot(eventId, parsed.data.prizeId);
     if (!snapshot) {
       return Response.json(
         { error: "Acara tidak ditemukan atau tidak siap untuk undian." },
