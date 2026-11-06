@@ -1,11 +1,21 @@
 "use server";
 
-import { CredentialsSignin } from "next-auth";
+import { AuthError } from "@auth/core/errors";
 import { signIn } from "@/auth";
 
 export type LoginFormState = {
   error?: string;
 };
+
+function isNextRedirectError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+  );
+}
 
 export async function authenticate(
   _previousState: LoginFormState,
@@ -28,7 +38,33 @@ export async function authenticate(
   try {
     await signIn("credentials", { email, password, redirectTo: callbackUrl });
   } catch (error) {
-    if (error instanceof CredentialsSignin) {
+    if (isNextRedirectError(error)) {
+      throw error;
+    }
+
+    if (error instanceof AuthError) {
+      switch (error.type) {
+        case "CredentialsSignin":
+        case "CallbackRouteError":
+          return {
+            error: "Email atau password salah, atau akun tidak aktif.",
+          };
+        default:
+          return {
+            error: "Autentikasi gagal. Silakan coba lagi.",
+          };
+      }
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      (("type" in error && typeof (error as { type?: unknown }).type === "string") ||
+        ("name" in error &&
+          ["AuthError", "CallbackRouteError", "CredentialsSignin"].includes(
+            String((error as { name?: unknown }).name),
+          )))
+    ) {
       return {
         error: "Email atau password salah, atau akun tidak aktif.",
       };
