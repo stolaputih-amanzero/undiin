@@ -205,3 +205,63 @@ export async function getEventResults(eventId: string) {
     },
   };
 }
+
+export async function getWinnerCertificate(eventId: string, winnerId: string) {
+  const [eventRows, winnerRows] = await Promise.all([
+    db
+      .select({
+        id: events.id,
+        title: events.title,
+        status: events.status,
+        eventAt: events.eventAt,
+        location: events.location,
+        completedAt: events.completedAt,
+      })
+      .from(events)
+      .where(eq(events.id, eventId))
+      .limit(1),
+    db
+      .select({
+        id: winners.id,
+        prizeId: prizes.id,
+        prizeName: prizes.name,
+        prizeCategory: prizes.category,
+        prizeTier: prizes.tier,
+        prizeDescription: prizes.description,
+        slotNumber: prizeSlots.slotNumber,
+        couponNumber: coupons.couponNumber,
+        holderName: coupons.holderName,
+        phone: coupons.phone,
+        email: coupons.email,
+        blockKey: coupons.blockKey,
+        photoUrl: winners.photoUrl,
+        finalizedAt: draws.finalizedAt,
+        createdAt: winners.createdAt,
+        strategy: draws.strategy,
+        policySnapshot: draws.policySnapshot,
+        sequenceNo: draws.sequenceNo,
+        poolSize: draws.poolSize,
+        operatorName: users.name,
+      })
+      .from(winners)
+      .innerJoin(draws, eq(winners.drawId, draws.id))
+      .innerJoin(coupons, eq(winners.couponId, coupons.id))
+      .innerJoin(prizes, eq(winners.prizeId, prizes.id))
+      .leftJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
+      .leftJoin(users, eq(draws.requestedBy, users.id))
+      .where(
+        and(
+          eq(winners.id, winnerId),
+          eq(winners.eventId, eventId),
+          eq(winners.status, "CONFIRMED"),
+        ),
+      )
+      .limit(1),
+  ]);
+
+  const [event] = eventRows;
+  const [winner] = winnerRows;
+  if (!event || !winner) return null;
+
+  return { event, winner };
+}

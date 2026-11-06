@@ -8,9 +8,11 @@ import {
   CheckCircle2,
   Clock,
   Dices,
+  Download,
   Eye,
   Gift,
   Hash,
+  Loader2,
   Mail,
   MapPin,
   Phone,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { WinnerPhotoUpload } from "./winner-photo-upload";
 import { VoidWinnerForm } from "./void-winner-form";
+import { downloadWinnerCertificateJpg } from "./certificate-image";
 
 export type WinnerDetailItem = {
   id: string;
@@ -52,6 +55,9 @@ type Props = {
   winners: WinnerDetailItem[];
   eventId: string;
   eventStatus: string;
+  eventTitle?: string;
+  eventDate?: Date | null;
+  eventLocation?: string | null;
   canEditPhoto: boolean;
   canCorrectResults: boolean;
 };
@@ -83,10 +89,14 @@ export function WinnersTable({
   winners,
   eventId,
   eventStatus,
+  eventTitle = "Acara Undian",
+  eventDate = null,
+  eventLocation = null,
   canEditPhoto,
   canCorrectResults,
 }: Props) {
   const [selectedWinner, setSelectedWinner] = useState<WinnerDetailItem | null>(null);
+  const [downloadingJpg, setDownloadingJpg] = useState(false);
 
   // Close modal on ESC key
   useEffect(() => {
@@ -100,6 +110,31 @@ export function WinnersTable({
       return () => window.removeEventListener("keydown", handleKeyDown);
     }
   }, [selectedWinner]);
+
+  async function handleDownloadJpg() {
+    if (!selectedWinner) return;
+    setDownloadingJpg(true);
+    try {
+      await downloadWinnerCertificateJpg(selectedWinner, {
+        title: eventTitle,
+        eventAt: eventDate,
+        location: eventLocation,
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal mengunduh gambar sertifikat.");
+    } finally {
+      setDownloadingJpg(false);
+    }
+  }
+
+  function handlePrintPdf() {
+    if (!selectedWinner) return;
+    window.open(
+      `/events/${eventId}/winners/${selectedWinner.id}/certificate?print=true`,
+      "_blank",
+      "width=980,height=1200",
+    );
+  }
 
   return (
     <>
@@ -424,13 +459,32 @@ export function WinnersTable({
               >
                 Tutup
               </button>
+
               <button
-                className="button button-primary"
-                onClick={() => window.print()}
-                title="Cetak rincian ini"
+                className="button button-quiet"
+                disabled={downloadingJpg}
+                onClick={handleDownloadJpg}
+                title="Simpan surat bukti pemenang dalam format gambar JPG (1 Halaman A4)"
                 type="button"
               >
-                <Printer size={15} /> Cetak Bukti
+                {downloadingJpg ? (
+                  <>
+                    <Loader2 className="spin" size={15} /> Menyimpan JPG...
+                  </>
+                ) : (
+                  <>
+                    <Download size={15} /> Simpan Gambar (JPG)
+                  </>
+                )}
+              </button>
+
+              <button
+                className="button button-primary"
+                onClick={handlePrintPdf}
+                title="Buka dokumen bukti pemenang yang dioptimalkan pas 1 halaman A4 dan cetak / simpan sebagai PDF"
+                type="button"
+              >
+                <Printer size={15} /> Cetak Bukti (PDF A4)
               </button>
             </div>
           </div>
@@ -439,3 +493,4 @@ export function WinnersTable({
     </>
   );
 }
+

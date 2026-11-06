@@ -146,8 +146,11 @@ export default async function EventResultsPage({ params }: Props) {
           <WinnersTable
             canCorrectResults={canCorrectResults}
             canEditPhoto={canComplete || canCorrectResults}
+            eventDate={event.eventAt}
             eventId={eventId}
+            eventLocation={event.location}
             eventStatus={event.status}
+            eventTitle={event.title}
             winners={eventWinners}
           />
         ) : (
