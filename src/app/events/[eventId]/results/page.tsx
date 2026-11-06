@@ -14,9 +14,8 @@ import { auth } from "@/auth";
 import { CompletionForm } from "@/features/events/completion-form";
 import { getEventCompletionPreflight } from "@/features/events/completion";
 import { getEventResults } from "@/features/events/results-data";
-import { VoidWinnerForm } from "@/features/events/void-winner-form";
 import { ArchiveEventForm } from "@/features/events/archive-event-form";
-import { WinnerPhotoUpload } from "@/features/events/winner-photo-upload";
+import { WinnersTable } from "@/features/events/winners-table";
 
 type Props = {
   params: Promise<{ eventId: string }>;
@@ -144,58 +143,13 @@ export default async function EventResultsPage({ params }: Props) {
           <span className="readiness-score">{eventWinners.length}</span>
         </div>
         {eventWinners.length > 0 ? (
-          <div className="events-table-wrap">
-            <table className="events-table results-table">
-              <thead>
-                <tr>
-                  <th>FOTO DOKUMENTASI</th>
-                  <th>HADIAH</th>
-                  <th>SLOT</th>
-                  <th>NOMOR KUPON</th>
-                  <th>PEMENANG</th>
-                  <th>WAKTU FINALISASI</th>
-                  <th>STRATEGI</th>
-                  {event.status === "COMPLETED" && canCorrectResults && (
-                    <th>KOREKSI</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {eventWinners.map((winner) => (
-                  <tr key={winner.id}>
-                    <td>
-                      <WinnerPhotoUpload
-                        canEdit={canComplete || canCorrectResults}
-                        eventId={eventId}
-                        holderName={winner.holderName}
-                        initialPhotoUrl={winner.photoUrl}
-                        prizeName={winner.prizeName}
-                        winnerId={winner.id}
-                      />
-                    </td>
-                    <td>{winner.prizeName}</td>
-                    <td>{winner.slotNumber ?? "—"}</td>
-                    <td>
-                      <strong>{winner.couponNumber}</strong>
-                    </td>
-                    <td>{winner.holderName || "—"}</td>
-                    <td>
-                      {formatDate(winner.finalizedAt ?? winner.createdAt)}
-                    </td>
-                    <td>{winner.strategy}</td>
-                    {event.status === "COMPLETED" && canCorrectResults && (
-                      <td>
-                        <VoidWinnerForm
-                          eventId={eventId}
-                          winnerId={winner.id}
-                        />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <WinnersTable
+            canCorrectResults={canCorrectResults}
+            canEditPhoto={canComplete || canCorrectResults}
+            eventId={eventId}
+            eventStatus={event.status}
+            winners={eventWinners}
+          />
         ) : (
           <div className="results-empty-state">
             <Trophy size={24} />
