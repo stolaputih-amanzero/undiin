@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Award,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Dices,
@@ -20,6 +22,7 @@ import {
   ShieldCheck,
   Ticket,
   Trophy,
+  Upload,
   User,
   Users,
   X,
@@ -27,6 +30,7 @@ import {
 import { WinnerPhotoUpload } from "./winner-photo-upload";
 import { VoidWinnerForm } from "./void-winner-form";
 import { downloadWinnerCertificateJpg } from "./certificate-image";
+import { WebcamCaptureModal } from "./webcam-capture-modal";
 
 export type WinnerDetailItem = {
   id: string;
@@ -95,21 +99,72 @@ export function WinnersTable({
   canEditPhoto,
   canCorrectResults,
 }: Props) {
+  const router = useRouter();
   const [selectedWinner, setSelectedWinner] = useState<WinnerDetailItem | null>(null);
   const [downloadingJpg, setDownloadingJpg] = useState(false);
+  const [showModalWebcam, setShowModalWebcam] = useState(false);
+  const [uploadingModalPhoto, setUploadingModalPhoto] = useState(false);
+  const modalFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Close modal on ESC key
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setSelectedWinner(null);
+        if (!showModalWebcam) {
+          setSelectedWinner(null);
+        }
       }
     }
     if (selectedWinner) {
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
     }
-  }, [selectedWinner]);
+  }, [selectedWinner, showModalWebcam]);
+
+  async function handleModalUpload(file: File) {
+    if (!selectedWinner) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Ukuran foto maksimal 5MB.");
+      return;
+    }
+
+    setUploadingModalPhoto(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch(
+        `/api/events/${eventId}/winners/${selectedWinner.id}/photo`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+
+      const data = (await res.json()) as {
+        success?: boolean;
+        photoUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Gagal mengunggah foto.");
+      }
+
+      // Update in-memory winner item in modal
+      setSelectedWinner((prev) =>
+        prev ? { ...prev, photoUrl: data.photoUrl ?? null } : null,
+      );
+      router.refresh();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      throw err;
+    } finally {
+      setUploadingModalPhoto(false);
+      if (modalFileInputRef.current) modalFileInputRef.current.value = "";
+    }
+  }
 
   async function handleDownloadJpg() {
     if (!selectedWinner) return;
@@ -310,17 +365,62 @@ export function WinnersTable({
                       src={selectedWinner.photoUrl}
                     />
                     <div className="winner-detail-photo-meta">
-                      <ShieldCheck size={14} />
-                      <span>Foto dokumentasi penyerahan resmi tersimpan di server.</span>
+                      <div className="winner-detail-photo-meta-text">
+                        <ShieldCheck size={14} />
+                        <span>Foto dokumentasi penyerahan resmi tersimpan di server.</span>
+                      </div>
+                      {canEditPhoto && (
+                        <div className="winner-detail-photo-btn-row">
+                          <button
+                            type="button"
+                            className="button button-quiet button-sm"
+                            disabled={uploadingModalPhoto}
+                            onClick={() => setShowModalWebcam(true)}
+                            title="Ganti foto pemenang menggunakan webcam"
+                          >
+                            <Camera size={13} /> Ganti via Webcam
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-quiet button-sm"
+                            disabled={uploadingModalPhoto}
+                            onClick={() => modalFileInputRef.current?.click()}
+                            title="Ganti foto dari berkas komputer"
+                          >
+                            <Upload size={13} /> Ganti via Berkas
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (
                   <div className="winner-detail-no-photo">
                     <Award size={28} />
                     <p>Belum ada foto dokumentasi penyerahan yang diunggah.</p>
-                    {canEditPhoto && (
+                    {canEditPhoto ? (
+                      <div className="winner-detail-photo-actions-empty">
+                        <button
+                          type="button"
+                          className="button button-primary button-sm"
+                          disabled={uploadingModalPhoto}
+                          onClick={() => setShowModalWebcam(true)}
+                          title="Ambil foto pemenang menggunakan webcam sekarang"
+                        >
+                          <Camera size={14} /> Ambil Foto via Webcam
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-quiet button-sm"
+                          disabled={uploadingModalPhoto}
+                          onClick={() => modalFileInputRef.current?.click()}
+                          title="Unggah berkas foto dari komputer"
+                        >
+                          <Upload size={14} /> Unggah dari Berkas
+                        </button>
+                      </div>
+                    ) : (
                       <small>
-                        Foto dapat diunggah melalui tombol foto pada tabel daftar pemenang.
+                        Foto belum ditambahkan untuk pemenang ini.
                       </small>
                     )}
                   </div>
@@ -489,6 +589,29 @@ export function WinnersTable({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Hidden file input for modal uploads */}
+      <input
+        ref={modalFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleModalUpload(file);
+        }}
+      />
+
+      {/* Modal Webcam Capture */}
+      {selectedWinner && (
+        <WebcamCaptureModal
+          isOpen={showModalWebcam}
+          onCapture={handleModalUpload}
+          onClose={() => setShowModalWebcam(false)}
+          prizeName={selectedWinner.prizeName}
+          winnerName={selectedWinner.holderName}
+        />
       )}
     </>
   );

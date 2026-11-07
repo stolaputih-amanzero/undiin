@@ -20,7 +20,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
-    await requireRole(["ADMIN", "SUPER_ADMIN"]);
+    await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   } catch {
     return Response.json(
       { error: "Tidak memiliki izin mengunggah foto dokumentasi." },
@@ -106,7 +106,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
-    await requireRole(["ADMIN", "SUPER_ADMIN"]);
+    await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   } catch {
     return Response.json(
       { error: "Tidak memiliki izin menghapus foto dokumentasi." },

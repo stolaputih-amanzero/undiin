@@ -80,3 +80,4 @@ export function CertificateActions({ winner, event, autoPrint }: Props) {
     </div>
   );
 }
+

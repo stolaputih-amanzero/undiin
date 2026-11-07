@@ -1,8 +1,9 @@
 "use client";
 
-import { Camera, Image as ImageIcon, Loader2, Trash2, X, ZoomIn } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, Trash2, Upload, X, ZoomIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { WebcamCaptureModal } from "./webcam-capture-modal";
 
 type Props = {
   eventId: string;
@@ -27,11 +28,9 @@ export function WinnerPhotoUpload({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [showWebcam, setShowWebcam] = useState(false);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const uploadPhotoFile = async (file: File) => {
     if (file.size > 5 * 1024 * 1024) {
       setError("Ukuran foto maksimal 5MB.");
       return;
@@ -58,10 +57,17 @@ export function WinnerPhotoUpload({
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      throw err;
     } finally {
       setLoading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadPhotoFile(file);
   };
 
   const handleDelete = async (e: React.MouseEvent) => {
@@ -129,10 +135,18 @@ export function WinnerPhotoUpload({
               <button
                 type="button"
                 className="winner-photo-mini-btn"
-                onClick={() => fileInputRef.current?.click()}
-                title="Ganti foto"
+                onClick={() => setShowWebcam(true)}
+                title="Ganti foto via Webcam"
               >
                 <Camera size={12} />
+              </button>
+              <button
+                type="button"
+                className="winner-photo-mini-btn"
+                onClick={() => fileInputRef.current?.click()}
+                title="Ganti foto via Berkas"
+              >
+                <Upload size={12} />
               </button>
               <button
                 type="button"
@@ -146,14 +160,26 @@ export function WinnerPhotoUpload({
           )}
         </div>
       ) : canEdit ? (
-        <button
-          type="button"
-          className="winner-photo-upload-btn"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Camera size={14} />
-          <span>Unggah Foto</span>
-        </button>
+        <div className="winner-photo-btn-group">
+          <button
+            type="button"
+            className="winner-photo-upload-btn webcam-btn"
+            onClick={() => setShowWebcam(true)}
+            title="Ambil foto pemenang langsung dari webcam"
+          >
+            <Camera size={13} />
+            <span>Webcam</span>
+          </button>
+          <button
+            type="button"
+            className="winner-photo-upload-btn file-btn"
+            onClick={() => fileInputRef.current?.click()}
+            title="Unggah berkas foto dari komputer"
+          >
+            <Upload size={13} />
+            <span>Berkas</span>
+          </button>
+        </div>
       ) : (
         <span className="winner-photo-empty">
           <ImageIcon size={14} />
@@ -162,6 +188,15 @@ export function WinnerPhotoUpload({
       )}
 
       {error && <span className="winner-photo-error">{error}</span>}
+
+      {/* Webcam Capture Modal */}
+      <WebcamCaptureModal
+        isOpen={showWebcam}
+        onCapture={uploadPhotoFile}
+        onClose={() => setShowWebcam(false)}
+        prizeName={prizeName}
+        winnerName={holderName}
+      />
 
       {/* Lightbox Preview Modal */}
       {showPreview && photoUrl && (
