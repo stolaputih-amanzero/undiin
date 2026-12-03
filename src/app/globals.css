@@ -9303,3 +9303,145 @@ textarea:focus-visible {
   color: #475569 !important;
   overflow-wrap: anywhere;
 }
+/* ==========================================================================
+   Adaptive 1-Full-Screen Big Screen Viewport Fitting (100dvh)
+   ========================================================================== */
+
+.presentation-page {
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.presentation-topline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: clamp(12px, 2vh, 22px) 3.5vw;
+}
+
+.presentation-footer {
+  padding: clamp(8px, 1.4vh, 16px) 3.5vw;
+  font-size: clamp(11px, 1.4vh, 13px);
+}
+
+.presentation-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: clamp(48px, 7vh, 76px) 3.5vw clamp(6px, 1.2vh, 14px);
+}
+
+.presentation-event-logo {
+  margin-bottom: clamp(4px, 0.8vh, 10px);
+  padding: clamp(5px, 0.9vh, 9px) 14px;
+}
+
+.presentation-event-logo img {
+  height: clamp(28px, 5vh, 52px);
+}
+
+.presentation-overline {
+  margin-top: clamp(4px, 1vh, 14px);
+  font-size: clamp(10px, min(1.15vw, 1.5vh), 13.5px);
+}
+
+.presentation-content h1 {
+  margin-top: clamp(4px, 0.8vh, 10px);
+  font-size: clamp(24px, min(4.4vw, 5.2vh), 62px);
+}
+
+.presentation-subtitle {
+  margin: clamp(4px, 0.8vh, 10px) 0 clamp(8px, 1.6vh, 20px);
+  font-size: clamp(12.5px, min(1.4vw, 2vh), 19px);
+}
+
+.presentation-prize-label {
+  padding: clamp(6px, 1vh, 10px) clamp(14px, 2vw, 22px);
+  font-size: clamp(12px, min(1.4vw, 1.9vh), 17px);
+}
+
+.presentation-prize-desc {
+  margin: clamp(4px, 0.7vh, 8px) auto 0;
+  font-size: clamp(12px, 1.6vh, 15px);
+}
+
+.presentation-prize-image-wrap {
+  margin-top: clamp(6px, 1.1vh, 14px);
+}
+
+.presentation-prize-image {
+  max-height: clamp(68px, 14.5vh, 168px);
+  width: auto;
+  object-fit: contain;
+}
+
+.presentation-reel-stage {
+  margin: clamp(8px, 1.5vh, 20px) 0 clamp(8px, 1.5vh, 18px);
+  padding: clamp(10px, 1.8vh, 24px) clamp(14px, 2.5vw, 36px);
+}
+
+.rolling-digit-window {
+  width: clamp(52px, min(8.6vw, 12.5vh), 132px);
+  height: clamp(74px, min(12.2vw, 17.5vh), 182px);
+}
+
+.rolling-digit-tumbler > span {
+  height: clamp(74px, min(12.2vw, 17.5vh), 182px);
+  font-size: clamp(34px, min(6.8vw, 10vh), 108px);
+}
+
+.rolling-digit-static {
+  height: clamp(74px, min(12.2vw, 17.5vh), 182px);
+  font-size: clamp(30px, min(5.6vw, 8.2vh), 88px);
+}
+
+.presentation-winner,
+.presentation-rolling-card {
+  margin-top: clamp(4px, 0.8vh, 12px);
+  padding: clamp(12px, 2vh, 24px) clamp(18px, 3vw, 38px);
+}
+
+.presentation-winner strong {
+  font-size: clamp(20px, min(3vw, 3.8vh), 40px);
+}
+
+.presentation-winner-stage-photo {
+  padding: clamp(6px, 1vh, 10px);
+}
+
+.presentation-winner-stage-photo img {
+  width: clamp(110px, 17vh, 168px);
+  height: clamp(84px, 13.5vh, 132px);
+}
+
+.presentation-welcome-stage,
+.presentation-spotlight-stage {
+  gap: clamp(10px, 1.8vh, 22px);
+  margin-top: clamp(8px, 1.5vh, 18px);
+}
+
+.presentation-welcome-stat {
+  padding: clamp(8px, 1.4vh, 14px) 16px;
+}
+
+.presentation-welcome-stat strong {
+  font-size: clamp(22px, 3.4vh, 32px);
+}
+
+.presentation-spotlight-card {
+  padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2.5vw, 28px);
+}
+
+.presentation-spotlight-img {
+  width: clamp(110px, 18vh, 170px);
+  height: clamp(86px, 14vh, 130px);
+  flex-basis: clamp(110px, 18vh, 170px);
+}
+
+.presentation-spotlight-copy strong {
+  font-size: clamp(20px, min(2.8vw, 3.4vh), 30px);
+}
