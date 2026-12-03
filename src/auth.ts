@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, count, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
@@ -72,45 +72,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               .where(lt(authLoginAttempts.attemptedAt, retentionCutoff));
           }
 
-          const [[ipEmailFailures], [ipFailures], [globalEmailFailures]] =
-            await Promise.all([
-              tx
-                .select({ total: count() })
-                .from(authLoginAttempts)
-                .where(
-                  and(
-                    eq(authLoginAttempts.email, email),
-                    eq(authLoginAttempts.ipHash, ipHash),
-                    eq(authLoginAttempts.succeeded, false),
-                    gt(authLoginAttempts.attemptedAt, cutoff),
-                  ),
-                ),
-              tx
-                .select({ total: count() })
-                .from(authLoginAttempts)
-                .where(
-                  and(
-                    eq(authLoginAttempts.ipHash, ipHash),
-                    eq(authLoginAttempts.succeeded, false),
-                    gt(authLoginAttempts.attemptedAt, cutoff),
-                  ),
-                ),
-              tx
-                .select({ total: count() })
-                .from(authLoginAttempts)
-                .where(
-                  and(
-                    eq(authLoginAttempts.email, email),
-                    eq(authLoginAttempts.succeeded, false),
-                    gt(authLoginAttempts.attemptedAt, cutoff),
-                  ),
-                ),
-            ]);
+          const [failureCounts] = await tx
+            .select({
+              ipEmailFailures: sql<number>`count(*) filter (where ${authLoginAttempts.email} = ${email} and ${authLoginAttempts.ipHash} = ${ipHash})::int`,
+              ipFailures: sql<number>`count(*) filter (where ${authLoginAttempts.ipHash} = ${ipHash})::int`,
+              globalEmailFailures: sql<number>`count(*) filter (where ${authLoginAttempts.email} = ${email})::int`,
+            })
+            .from(authLoginAttempts)
+            .where(
+              and(
+                eq(authLoginAttempts.succeeded, false),
+                gt(authLoginAttempts.attemptedAt, cutoff),
+              ),
+            );
 
           if (
-            ipEmailFailures.total >= MAX_FAILED_ATTEMPTS_PER_IP_EMAIL ||
-            ipFailures.total >= MAX_FAILED_ATTEMPTS_PER_IP ||
-            globalEmailFailures.total >= MAX_FAILED_ATTEMPTS_GLOBAL_EMAIL
+            (failureCounts?.ipEmailFailures ?? 0) >=
+              MAX_FAILED_ATTEMPTS_PER_IP_EMAIL ||
+            (failureCounts?.ipFailures ?? 0) >= MAX_FAILED_ATTEMPTS_PER_IP ||
+            (failureCounts?.globalEmailFailures ?? 0) >=
+              MAX_FAILED_ATTEMPTS_GLOBAL_EMAIL
           ) {
             return null;
           }
