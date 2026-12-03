@@ -27,6 +27,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useToast } from "@/components/ui/feedback";
 import { WinnerPhotoUpload } from "./winner-photo-upload";
 import { VoidWinnerForm } from "./void-winner-form";
 import { downloadWinnerCertificateJpg } from "./certificate-image";
@@ -100,6 +101,7 @@ export function WinnersTable({
   canCorrectResults,
 }: Props) {
   const router = useRouter();
+  const toast = useToast();
   const [selectedWinner, setSelectedWinner] = useState<WinnerDetailItem | null>(null);
   const [downloadingJpg, setDownloadingJpg] = useState(false);
   const [showModalWebcam, setShowModalWebcam] = useState(false);
@@ -125,7 +127,7 @@ export function WinnersTable({
     if (!selectedWinner) return;
 
     if (file.size > 4 * 1024 * 1024) {
-      alert("Ukuran foto maksimal 4 MB.");
+      toast.error("Ukuran foto maksimal 4 MB.");
       return;
     }
 
@@ -156,9 +158,12 @@ export function WinnersTable({
       setSelectedWinner((prev) =>
         prev ? { ...prev, photoUrl: data.photoUrl ?? null } : null,
       );
+      toast.success("Foto dokumentasi pemenang berhasil disimpan.");
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      toast.error(
+        err instanceof Error ? err.message : "Gagal mengunggah foto.",
+      );
       throw err;
     } finally {
       setUploadingModalPhoto(false);
@@ -175,8 +180,13 @@ export function WinnersTable({
         eventAt: eventDate,
         location: eventLocation,
       });
+      toast.success("Bukti pemenang berhasil disimpan sebagai JPG.");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Gagal mengunduh gambar sertifikat.");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengunduh gambar sertifikat.",
+      );
     } finally {
       setDownloadingJpg(false);
     }

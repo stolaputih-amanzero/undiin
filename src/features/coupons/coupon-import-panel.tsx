@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { z } from "zod";
+import { useConfirm } from "@/components/ui/feedback";
 import type { CouponColumnMapping, CouponBlockMode } from "./import-file";
 
 type ImportListItem = {
@@ -107,6 +108,7 @@ export function CouponImportPanel({
   recentImports: ImportListItem[];
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -166,8 +168,8 @@ export function CouponImportPanel({
       rejectFile("Format file harus CSV atau XLSX.");
       return;
     }
-    if (selected.size > 5 * 1024 * 1024) {
-      rejectFile("Ukuran file maksimal 5 MB.");
+    if (selected.size > 4 * 1024 * 1024) {
+      rejectFile("Ukuran file maksimal 4 MB.");
       return;
     }
     void inspectFile(selected);
@@ -318,13 +320,16 @@ export function CouponImportPanel({
     if (!preview) {
       return;
     }
-    if (
-      preview.invalidRows > 0 &&
-      !window.confirm(
-        `Import ${preview.validRows} kupon valid dan abaikan ${preview.invalidRows} baris invalid?`,
-      )
-    ) {
-      return;
+    if (preview.invalidRows > 0) {
+      const accepted = await confirm({
+        title: "Abaikan Baris Tidak Valid?",
+        description: `Impor ${preview.validRows.toLocaleString("id-ID")} kupon valid dan lewati ${preview.invalidRows.toLocaleString("id-ID")} baris yang memiliki kesalahan format?`,
+        confirmLabel: "Impor Kupon Valid",
+        cancelLabel: "Tinjau Kembali",
+      });
+      if (!accepted) {
+        return;
+      }
     }
 
     setBusy(true);

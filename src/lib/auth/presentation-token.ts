@@ -88,3 +88,4 @@ export async function verifyPresentationAccess(
 
   return { exists: true, authorized: false, canonicalToken: null };
 }
+

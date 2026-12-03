@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useActionState, useState } from "react";
 import { authenticate } from "./actions";
 
 export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
   const [state, formAction, pending] = useActionState(authenticate, {});
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <form action={formAction} className="login-form">
@@ -20,19 +22,33 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
           autoCapitalize="none"
           maxLength={254}
           name="email"
+          placeholder="nama@perusahaan.com"
           required
           type="email"
         />
       </label>
       <label className="form-field">
         <span>Password</span>
-        <input
-          autoComplete="current-password"
-          maxLength={128}
-          name="password"
-          required
-          type="password"
-        />
+        <span className="password-input-wrap">
+          <input
+            autoComplete="current-password"
+            maxLength={128}
+            name="password"
+            required
+            type={showPassword ? "text" : "password"}
+          />
+          <button
+            aria-label={
+              showPassword ? "Sembunyikan password" : "Tampilkan password"
+            }
+            className="password-toggle"
+            onClick={() => setShowPassword((prev) => !prev)}
+            tabIndex={-1}
+            type="button"
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </span>
       </label>
       {state.error && (
         <p className="form-error" role="alert">
@@ -44,7 +60,13 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
         disabled={pending}
         type="submit"
       >
-        {pending ? "Memeriksa..." : "Masuk"}
+        {pending ? (
+          <>
+            <Loader2 className="spin" size={16} /> Memeriksa...
+          </>
+        ) : (
+          "Masuk"
+        )}
       </button>
     </form>
   );

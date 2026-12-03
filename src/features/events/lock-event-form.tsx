@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
+import { Lock } from "lucide-react";
+import { useConfirm } from "@/components/ui/feedback";
 import { lockEvent } from "./actions";
 import type { EventFormState } from "./form-schema";
 
@@ -14,6 +16,23 @@ export function LockEventForm({
   canLock: boolean;
 }) {
   const [state, formAction, pending] = useActionState(lockEvent, initialState);
+  const confirm = useConfirm();
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const confirmedRef = useRef(false);
+
+  async function handleConfirmLock() {
+    const accepted = await confirm({
+      title: "Kunci Konfigurasi Acara?",
+      description:
+        "Setelah acara dikunci, strategi pengundian, kebijakan pemenang berulang, daftar hadiah, dan kupon tidak dapat diubah lagi demi menjaga integritas audit.",
+      confirmLabel: "Ya, Kunci Acara",
+      cancelLabel: "Periksa Lagi",
+    });
+    if (accepted) {
+      confirmedRef.current = true;
+      formRef.current?.requestSubmit();
+    }
+  }
 
   return (
     <div className="readiness-lock">
@@ -21,14 +40,14 @@ export function LockEventForm({
         <form
           action={formAction}
           onSubmit={(event) => {
-            if (
-              !window.confirm(
-                "Kunci acara? Strategi, kebijakan pemenang, dan pengaturan acara tidak dapat diedit setelah dikunci.",
-              )
-            ) {
+            if (!confirmedRef.current) {
               event.preventDefault();
+              void handleConfirmLock();
+              return;
             }
+            confirmedRef.current = false;
           }}
+          ref={formRef}
         >
           <input name="eventId" type="hidden" value={eventId} />
           <button
@@ -36,6 +55,7 @@ export function LockEventForm({
             disabled={pending}
             type="submit"
           >
+            <Lock size={15} />
             {pending ? "Memeriksa kesiapan..." : "Kunci acara"}
           </button>
         </form>

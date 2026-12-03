@@ -5,18 +5,24 @@ import { usePathname } from "next/navigation";
 import {
   Command,
   Gift,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   MonitorPlay,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShieldCheck,
   Sparkles,
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { signOut, useSession } from "next-auth/react";
+import { ChangePasswordDialog } from "@/components/change-password-dialog";
+
+const SIDEBAR_STORAGE_KEY = "undiin.sidebar.collapsed";
 
 const navigation = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -26,7 +32,29 @@ const navigation = [
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: session } = useSession();
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1");
+    } catch {
+      // storage unavailable
+    }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  }
   const displayName = session?.user?.name || session?.user?.email || "Pengguna";
   const canManageUsers =
     session?.user?.role === "ADMIN" || session?.user?.role === "SUPER_ADMIN";
@@ -37,7 +65,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         ? "Administrator"
         : session?.user?.role === "OPERATOR"
           ? "Operator"
-          : "Pengguna";
+          : session?.user?.role === "AUDITOR"
+            ? "Auditor"
+            : session?.user?.role === "VIEWER"
+              ? "Penonton"
+              : "Pengguna";
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -56,7 +88,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "Layar presentasi";
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${collapsed ? "sidebar-collapsed" : ""}`}>
+      {passwordOpen && (
+        <ChangePasswordDialog onClose={() => setPasswordOpen(false)} />
+      )}
       {menuOpen && (
         <button
           className="mobile-backdrop"
@@ -167,19 +202,31 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </div>
           <div className="sidebar-divider" />
-          <button
-            className="profile-button"
-            onClick={() => signOut({ redirectTo: "/login" })}
-            title="Keluar dari sesi"
-            type="button"
-          >
+          <div className="profile-card">
             <span className="profile-avatar">{initials}</span>
             <span className="profile-copy">
               <strong>{displayName}</strong>
               <small>{roleLabel}</small>
             </span>
-            <LogOut size={17} />
-          </button>
+            <button
+              aria-label="Ubah password saya"
+              className="profile-icon-btn"
+              onClick={() => setPasswordOpen(true)}
+              title="Ubah password saya"
+              type="button"
+            >
+              <KeyRound size={16} />
+            </button>
+            <button
+              aria-label="Keluar dari sesi"
+              className="profile-icon-btn"
+              onClick={() => signOut({ redirectTo: "/login" })}
+              title="Keluar dari sesi"
+              type="button"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -191,6 +238,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Buka menu"
           >
             <Menu size={20} />
+          </button>
+          <button
+            aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+            className="sidebar-collapse-btn"
+            onClick={toggleCollapsed}
+            title={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+            type="button"
+          >
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           <div className="breadcrumb">
             <span>Undiin</span>

@@ -12,6 +12,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useConfirm, useToast } from "@/components/ui/feedback";
 import {
   deletePrize,
   reorderPrizesByTier,
@@ -766,9 +767,19 @@ function PrizeDeleteButton({
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const toast = useToast();
 
-  const handleDelete = () => {
-    if (!window.confirm("Hapus hadiah ini beserta seluruh slotnya?")) {
+  const handleDelete = async () => {
+    const accepted = await confirm({
+      title: "Hapus Hadiah?",
+      description:
+        "Hadiah ini beserta seluruh slot undiannya akan dihapus dari konfigurasi acara.",
+      confirmLabel: "Hapus Hadiah",
+      cancelLabel: "Batal",
+      tone: "danger",
+    });
+    if (!accepted) {
       return;
     }
     setError(null);
@@ -780,6 +791,7 @@ function PrizeDeleteButton({
       if (res?.error) {
         setError(res.error);
       } else {
+        toast.info("Hadiah berhasil dihapus.");
         onDeleted?.();
       }
     });

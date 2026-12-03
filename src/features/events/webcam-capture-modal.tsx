@@ -12,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 
+import { useToast } from "@/components/ui/feedback";
+
 type Props = {
   isOpen: boolean;
   onClose: () => void;
@@ -28,6 +30,7 @@ export function WebcamCaptureModal({
   prizeName,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const toast = useToast();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -196,7 +199,9 @@ export function WebcamCaptureModal({
       await onCapture(capturedFile);
       handleClose();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      toast.error(
+        err instanceof Error ? err.message : "Gagal mengunggah foto.",
+      );
     } finally {
       setIsUploading(false);
     }

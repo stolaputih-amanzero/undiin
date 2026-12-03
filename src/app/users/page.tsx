@@ -6,6 +6,8 @@ import { requirePageRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import {
   CreateUserForm,
+  RoleBadge,
+  StatusBadge,
   UserRowActions,
 } from "@/features/users/user-management";
 
@@ -72,8 +74,12 @@ export default async function UsersPage() {
                     <strong>{user.name}</strong>
                     <small className="user-email">{user.email}</small>
                   </td>
-                  <td>{user.role}</td>
-                  <td>{user.isActive ? "Aktif" : "Nonaktif"}</td>
+                  <td>
+                    <RoleBadge role={user.role} />
+                  </td>
+                  <td>
+                    <StatusBadge active={user.isActive} />
+                  </td>
                   <td>
                     {user.lastLoginAt
                       ? new Intl.DateTimeFormat("id-ID", {

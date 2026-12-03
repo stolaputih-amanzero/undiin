@@ -3,6 +3,7 @@
 import { Camera, Image as ImageIcon, Loader2, Trash2, Upload, X, ZoomIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useConfirm, useToast } from "@/components/ui/feedback";
 import { WebcamCaptureModal } from "./webcam-capture-modal";
 
 type Props = {
@@ -23,6 +24,8 @@ export function WinnerPhotoUpload({
   canEdit,
 }: Props) {
   const router = useRouter();
+  const confirm = useConfirm();
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
   const [loading, setLoading] = useState(false);
@@ -72,7 +75,15 @@ export function WinnerPhotoUpload({
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm("Hapus foto dokumentasi pemenang ini?")) return;
+    const accepted = await confirm({
+      title: "Hapus Foto Dokumentasi?",
+      description:
+        "Foto penyerahan pemenang ini akan dihapus dari catatan hasil dan dokumen sertifikat.",
+      confirmLabel: "Hapus Foto",
+      cancelLabel: "Batal",
+      tone: "danger",
+    });
+    if (!accepted) return;
 
     setLoading(true);
     setError(null);
@@ -88,6 +99,7 @@ export function WinnerPhotoUpload({
       }
 
       setPhotoUrl(null);
+      toast.info("Foto dokumentasi pemenang telah dihapus.");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menghapus foto.");

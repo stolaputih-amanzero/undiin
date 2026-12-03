@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Download, Loader2, Printer, X } from "lucide-react";
 import Link from "next/link";
+import { useToast } from "@/components/ui/feedback";
 import { downloadWinnerCertificateJpg } from "./certificate-image";
 import type { WinnerDetailItem } from "./winners-table";
 
@@ -19,6 +20,7 @@ type Props = {
 
 export function CertificateActions({ winner, event, autoPrint }: Props) {
   const [downloading, setDownloading] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (autoPrint) {
@@ -33,8 +35,11 @@ export function CertificateActions({ winner, event, autoPrint }: Props) {
     setDownloading(true);
     try {
       await downloadWinnerCertificateJpg(winner, event);
+      toast.success("Sertifikat berhasil diunduh dalam format JPG.");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Gagal menyimpan gambar.");
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menyimpan gambar.",
+      );
     } finally {
       setDownloading(false);
     }
