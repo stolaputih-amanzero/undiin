@@ -9445,3 +9445,265 @@ textarea:focus-visible {
 .presentation-spotlight-copy strong {
   font-size: clamp(20px, min(2.8vw, 3.4vh), 30px);
 }
+
+/* ==========================================================================
+   THEATRICAL BROADCAST STAGE FX — Spotlights, Reveal Flash, Impact & 3D Glass Reels
+   ========================================================================== */
+
+.presentation-beam {
+  position: absolute;
+  top: -12%;
+  width: 46vw;
+  height: 135vh;
+  pointer-events: none;
+  z-index: 0;
+  mix-blend-mode: screen;
+  filter: blur(18px);
+  opacity: 0.42;
+  transform-origin: 50% 0%;
+  transition: opacity 0.6s ease;
+}
+
+.presentation-beam-left {
+  left: -10vw;
+  background: conic-gradient(
+    from 160deg at 50% 0%,
+    transparent 0deg,
+    rgba(129, 140, 248, 0.24) 16deg,
+    rgba(254, 240, 138, 0.2) 24deg,
+    rgba(129, 140, 248, 0.16) 32deg,
+    transparent 48deg
+  );
+  animation: stage-beam-sweep-left 9.5s ease-in-out infinite alternate;
+}
+
+.presentation-beam-right {
+  right: -10vw;
+  background: conic-gradient(
+    from 152deg at 50% 0%,
+    transparent 0deg,
+    rgba(129, 140, 248, 0.2) 16deg,
+    rgba(251, 191, 36, 0.22) 24deg,
+    rgba(129, 140, 248, 0.22) 32deg,
+    transparent 48deg
+  );
+  animation: stage-beam-sweep-right 8.8s ease-in-out infinite alternate;
+}
+
+/* Accelerate & intensify beams during rolling suspense */
+.presentation-page.stage-rolling .presentation-beam {
+  opacity: 0.78;
+}
+
+.presentation-page.stage-rolling .presentation-beam-left {
+  animation: stage-beam-sweep-left 2.4s ease-in-out infinite alternate;
+}
+
+.presentation-page.stage-rolling .presentation-beam-right {
+  animation: stage-beam-sweep-right 2.1s ease-in-out infinite alternate;
+}
+
+/* Converge & blaze imperial gold on confirmed/finalized reveal */
+.presentation-page.stage-finalized .presentation-beam,
+.presentation-page.stage-confirmed .presentation-beam {
+  opacity: 0.68;
+}
+
+.presentation-page.stage-finalized .presentation-beam-left,
+.presentation-page.stage-confirmed .presentation-beam-left {
+  background: conic-gradient(
+    from 160deg at 50% 0%,
+    transparent 0deg,
+    rgba(251, 191, 36, 0.26) 16deg,
+    rgba(254, 240, 138, 0.34) 24deg,
+    rgba(245, 158, 11, 0.2) 32deg,
+    transparent 48deg
+  );
+}
+
+.presentation-page.stage-finalized .presentation-beam-right,
+.presentation-page.stage-confirmed .presentation-beam-right {
+  background: conic-gradient(
+    from 152deg at 50% 0%,
+    transparent 0deg,
+    rgba(245, 158, 11, 0.22) 16deg,
+    rgba(254, 240, 138, 0.34) 24deg,
+    rgba(251, 191, 36, 0.26) 32deg,
+    transparent 48deg
+  );
+}
+
+@keyframes stage-beam-sweep-left {
+  0% {
+    transform: rotate(-28deg);
+  }
+  100% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes stage-beam-sweep-right {
+  0% {
+    transform: rotate(28deg);
+  }
+  100% {
+    transform: rotate(8deg);
+  }
+}
+
+/* Golden Camera-Bloom Reveal Flash Overlay */
+.presentation-reveal-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(254, 240, 138, 0.68) 24%,
+    rgba(245, 158, 11, 0.28) 54%,
+    transparent 82%
+  );
+  animation: stage-reveal-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes stage-reveal-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+/* Physical Impact Camera Shake (applied to content so viewport edges stay locked) */
+.presentation-page.stage-impact-tick .presentation-content {
+  animation: stage-tick-jolt 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.presentation-page.stage-impact-climax .presentation-content {
+  animation: stage-climax-tremor 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stage-tick-jolt {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(0, 3px, 0) scale(0.996);
+  }
+  65% {
+    transform: translate3d(0, -1.5px, 0) scale(1.002);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes stage-climax-tremor {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  12% {
+    transform: translate3d(-5px, 4px, 0) scale(1.015);
+  }
+  26% {
+    transform: translate3d(5px, -4px, 0) scale(1.01);
+  }
+  42% {
+    transform: translate3d(-3px, 2px, 0) scale(1.005);
+  }
+  60% {
+    transform: translate3d(2px, -2px, 0) scale(1.002);
+  }
+  80% {
+    transform: translate3d(-1px, 1px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Enhanced 3D Cylindrical Glass Drum & Metallic Gold Bezel on Big Screen */
+.presentation-number .rolling-digit-window {
+  position: relative;
+  border-radius: 20px;
+  box-shadow:
+    0 22px 46px rgba(0, 0, 0, 0.58),
+    inset 0 18px 26px rgba(0, 0, 0, 0.62),
+    inset 0 -18px 26px rgba(0, 0, 0, 0.62),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.28);
+}
+
+.presentation-number .rolling-digit-window.lock {
+  border-width: 3px;
+  border-color: #fbbf24;
+  background: linear-gradient(
+    180deg,
+    #0f172a 0%,
+    #1e293b 24%,
+    #293548 50%,
+    #1e293b 76%,
+    #0b1120 100%
+  );
+  color: #fef08a;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.6),
+    0 0 38px rgba(251, 191, 36, 0.45),
+    inset 0 14px 20px rgba(0, 0, 0, 0.55),
+    inset 0 -14px 20px rgba(0, 0, 0, 0.6),
+    inset 0 2px 2px rgba(254, 240, 138, 0.55);
+  text-shadow:
+    0 0 22px rgba(251, 191, 36, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.85);
+  animation: digit-lock-slam 380ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+
+@keyframes digit-lock-slam {
+  0% {
+    transform: scale(1.24) translateY(-6px);
+    filter: brightness(1.8);
+  }
+  55% {
+    transform: scale(0.95) translateY(2px);
+    filter: brightness(1.2);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+/* Final suspense digit gets heightened electric amber-gold energy aura */
+.presentation-number .rolling-digit-window.rolling-digit-final.active {
+  border-color: #fbbf24 !important;
+  box-shadow:
+    0 20px 55px rgba(0, 0, 0, 0.65),
+    0 0 55px rgba(251, 191, 36, 0.8),
+    inset 0 0 30px rgba(251, 191, 36, 0.45) !important;
+}
+
+/* Heroic Winner Card Entrance */
+.presentation-winner-revealed {
+  animation: winner-card-triumph 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes winner-card-triumph {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+    filter: brightness(1.4);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}

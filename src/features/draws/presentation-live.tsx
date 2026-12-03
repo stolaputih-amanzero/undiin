@@ -20,6 +20,8 @@ import {
   getAudioContext,
   playOrchestralFanfare,
   playReelTickSound,
+  startRollingTensionSound,
+  type RollingTensionController,
 } from "./sound-effects";
 import type { getEventForPresentation } from "./operator-data";
 
@@ -58,11 +60,17 @@ export function PresentationLive({
   const [chromeVisible, setChromeVisible] = useState(true);
   const [showcaseIndex, setShowcaseIndex] = useState(0);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
+  const [revealFlashKey, setRevealFlashKey] = useState<number>(0);
+  const [impactClass, setImpactClass] = useState<
+    "" | "stage-impact-tick" | "stage-impact-climax"
+  >("");
   const [simulationActive, setSimulationActive] = useState(false);
   const [simulationKey, setSimulationKey] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [controlError, setControlError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const tensionRef = useRef<RollingTensionController | null>(null);
+  const impactTimerRef = useRef<number | undefined>(undefined);
 
   // Auto unlock Web Audio on first user interaction with the presentation window
   const unlockAudio = useCallback(() => {
@@ -373,34 +381,99 @@ export function PresentationLive({
     ) {
       lastObservedStatusRef.current = currentStatus;
       triggerConfetti();
+      setRevealFlashKey((prev) => prev + 1);
       if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-        playOrchestralFanfare();
+        playOrchestralFanfare(undefined, latestDraw?.prizeTier);
       }
     }
   }, [
     latestDraw?.id,
     latestDraw?.status,
+    latestDraw?.prizeTier,
     triggerConfetti,
     soundMuted,
     animationConfig?.soundEnabled,
   ]);
 
-  const handleDigitStop = useCallback(() => {
-    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-      playReelTickSound();
+  // Continuous escalating suspense audio bed while reels are rolling
+  const soundActive = !soundMuted && (animationConfig?.soundEnabled ?? true);
+  useEffect(() => {
+    if (isRolling && soundActive) {
+      tensionRef.current?.stop();
+      tensionRef.current = startRollingTensionSound(displayedWinner?.prizeTier);
+      return () => {
+        tensionRef.current?.stop();
+        tensionRef.current = null;
+      };
     }
-  }, [soundMuted, animationConfig?.soundEnabled]);
+    tensionRef.current?.stop();
+    tensionRef.current = null;
+  }, [isRolling, soundActive, displayedWinner?.prizeTier, simulationKey]);
+
+  useEffect(() => {
+    return () => {
+      if (impactTimerRef.current !== undefined) {
+        window.clearTimeout(impactTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerStageImpact = useCallback(
+    (type: "stage-impact-tick" | "stage-impact-climax", durationMs: number) => {
+      if (impactTimerRef.current !== undefined) {
+        window.clearTimeout(impactTimerRef.current);
+      }
+      // Reset briefly so rapid consecutive ticks re-trigger CSS keyframe
+      setImpactClass("");
+      window.requestAnimationFrame(() => {
+        setImpactClass(type);
+        impactTimerRef.current = window.setTimeout(() => {
+          setImpactClass("");
+        }, durationMs);
+      });
+    },
+    [],
+  );
+
+  const handleDigitStop = useCallback(
+    (digitIndex: number) => {
+      const totalDigits =
+        displayedWinner?.number.replace(/\D/g, "").length || 4;
+      if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+        playReelTickSound(digitIndex, totalDigits, displayedWinner?.prizeTier);
+        tensionRef.current?.escalate(digitIndex, totalDigits);
+      }
+      triggerStageImpact("stage-impact-tick", 240);
+    },
+    [
+      displayedWinner?.number,
+      displayedWinner?.prizeTier,
+      soundMuted,
+      animationConfig?.soundEnabled,
+      triggerStageImpact,
+    ],
+  );
 
   const handleComplete = useCallback(() => {
+    tensionRef.current?.stop();
+    tensionRef.current = null;
     setSimulationActive(false);
     if (displayedWinner) {
       setCompletedDrawIds((prev) => new Set(prev).add(displayedWinner.id));
     }
     if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-      playOrchestralFanfare();
+      playOrchestralFanfare(undefined, displayedWinner?.prizeTier);
     }
+    setRevealFlashKey((prev) => prev + 1);
+    triggerStageImpact("stage-impact-climax", 680);
     triggerConfetti();
-  }, [displayedWinner, soundMuted, animationConfig, triggerConfetti]);
+  }, [
+    displayedWinner,
+    soundMuted,
+    animationConfig,
+    triggerConfetti,
+    triggerStageImpact,
+  ]);
 
   const handleReplaySimulation = () => {
     unlockAudio();
@@ -410,13 +483,23 @@ export function PresentationLive({
 
   return (
     <main
-      className={`presentation-page stage-${stageMode} ${!chromeVisible && !isResultsVisible ? "chrome-hidden" : ""}`}
+      className={`presentation-page stage-${stageMode} ${isRolling ? "stage-rolling" : ""} ${impactClass} ${!chromeVisible && !isResultsVisible ? "chrome-hidden" : ""}`}
       data-stage-theme={stageTheme.preset}
       onClick={unlockAudio}
     >
       <div className="presentation-spotlight" aria-hidden="true" />
+      <div className="presentation-beam presentation-beam-left" aria-hidden="true" />
+      <div className="presentation-beam presentation-beam-right" aria-hidden="true" />
+      {revealFlashKey > 0 && (
+        <div
+          aria-hidden="true"
+          className="presentation-reveal-flash"
+          key={revealFlashKey}
+        />
+      )}
       <PresentationCelebrationCanvas
         burstId={confettiBurst}
+        isRolling={isRolling}
         soundEnabled={!soundMuted && (animationConfig?.soundEnabled ?? true)}
         tier={displayedWinner?.prizeTier ?? latestDraw?.prizeTier}
       />
