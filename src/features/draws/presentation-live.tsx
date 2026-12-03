@@ -52,7 +52,11 @@ export function PresentationLive({
   });
 
   const [soundMuted, setSoundMuted] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+  const [showResults, setShowResults] = useState(
+    Boolean(initialSnapshot.event.stageState?.showWinnersOverlay),
+  );
+  const [chromeVisible, setChromeVisible] = useState(true);
+  const [showcaseIndex, setShowcaseIndex] = useState(0);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
   const [simulationActive, setSimulationActive] = useState(false);
   const [simulationKey, setSimulationKey] = useState(0);
@@ -137,13 +141,49 @@ export function PresentationLive({
       }
     };
 
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel(`undiin-stage-${eventId}`);
+      channel.onmessage = () => {
+        if (!active) return;
+        const instantController = new AbortController();
+        void refresh(instantController.signal).catch(() => {});
+      };
+    }
+
     timer = window.setTimeout(poll, 1200);
     return () => {
       active = false;
       if (timer !== undefined) window.clearTimeout(timer);
       request?.abort();
+      channel?.close();
     };
-  }, [refresh]);
+  }, [eventId, refresh]);
+
+  // Auto-hide broadcast chrome after 2.5s of cursor inactivity
+  useEffect(() => {
+    let hideTimer: number | undefined;
+
+    const wakeChrome = () => {
+      setChromeVisible(true);
+      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => {
+        setChromeVisible(false);
+      }, 2500);
+    };
+
+    wakeChrome();
+    window.addEventListener("mousemove", wakeChrome, { passive: true });
+    window.addEventListener("pointerdown", wakeChrome, { passive: true });
+    window.addEventListener("keydown", wakeChrome);
+
+    return () => {
+      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+      window.removeEventListener("mousemove", wakeChrome);
+      window.removeEventListener("pointerdown", wakeChrome);
+      window.removeEventListener("keydown", wakeChrome);
+    };
+  }, []);
 
   useEffect(() => {
     const updateFullscreen = () => {
@@ -156,6 +196,39 @@ export function PresentationLive({
 
   const { event, latestDraw, latestWinner, animationConfig } = snapshot;
   const finalizedWinners = snapshot.finalizedWinners ?? [];
+  const stagePrizes = snapshot.stagePrizes ?? [];
+  const activeCouponCount = snapshot.activeCouponCount ?? 0;
+  const stageState = event.stageState ?? {
+    scene: "AUTO",
+    spotlightPrizeId: null,
+    showWinnersOverlay: false,
+    updatedAt: null,
+  };
+  const stageTheme = event.theme ?? {
+    preset: "royal-obsidian",
+    tagline: "Rayakan kebersamaan, bawa pulang hadiah istimewa.",
+  };
+
+  // Sync remote Wall-of-Winners toggle when operator updates stageState
+  const lastStageUpdatedRef = useRef<string | null>(stageState.updatedAt);
+  useEffect(() => {
+    if (
+      stageState.updatedAt &&
+      stageState.updatedAt !== lastStageUpdatedRef.current
+    ) {
+      lastStageUpdatedRef.current = stageState.updatedAt;
+      setShowResults(Boolean(stageState.showWinnersOverlay));
+    }
+  }, [stageState.updatedAt, stageState.showWinnersOverlay]);
+
+  // Cycle prizes smoothly when WELCOME scene is active
+  useEffect(() => {
+    if (stageState.scene !== "WELCOME" || stagePrizes.length <= 1) return;
+    const interval = window.setInterval(() => {
+      setShowcaseIndex((prev) => (prev + 1) % stagePrizes.length);
+    }, 4200);
+    return () => window.clearInterval(interval);
+  }, [stageState.scene, stagePrizes.length]);
   const activeDraw =
     latestDraw?.status === "SELECTED" || latestDraw?.status === "CONFIRMED"
       ? latestDraw
@@ -201,6 +274,18 @@ export function PresentationLive({
     : false;
 
   const isResultsVisible = showResults && !isRolling;
+  const showRemoteWelcome =
+    stageState.scene === "WELCOME" && !activeDraw && !isRolling;
+  const spotlightPrize =
+    stageState.scene === "SPOTLIGHT" && !activeDraw && !isRolling
+      ? (stagePrizes.find((p) => p.id === stageState.spotlightPrizeId) ??
+        stagePrizes[0] ??
+        null)
+      : null;
+  const showcasedPrize =
+    stagePrizes.length > 0
+      ? stagePrizes[showcaseIndex % stagePrizes.length]
+      : null;
 
   const stageMode = displayedWinner
     ? isRolling
@@ -325,7 +410,8 @@ export function PresentationLive({
 
   return (
     <main
-      className={`presentation-page stage-${stageMode}`}
+      className={`presentation-page stage-${stageMode} ${!chromeVisible && !isResultsVisible ? "chrome-hidden" : ""}`}
+      data-stage-theme={stageTheme.preset}
       onClick={unlockAudio}
     >
       <div className="presentation-spotlight" aria-hidden="true" />
@@ -335,7 +421,9 @@ export function PresentationLive({
         tier={displayedWinner?.prizeTier ?? latestDraw?.prizeTier}
       />
 
-      <div className="presentation-topline">
+      <div
+        className={`presentation-topline ${chromeVisible || isResultsVisible ? "visible" : "auto-hidden"}`}
+      >
         <span className="presentation-demo">
           <span /> LIVE STAGE · LAYAR PRESENTASI RESMI
         </span>
@@ -403,149 +491,248 @@ export function PresentationLive({
       </div>
 
       <div className="presentation-content">
-        <div className="presentation-brand">
-          <span className="presentation-brand-icon">
-            <Sparkles size={20} />
-          </span>
-          UNDiin<span className="presentation-brand-dot">.</span>
-        </div>
+        {event.logoUrl ? (
+          <div className="presentation-event-logo">
+            <img alt={event.title} src={event.logoUrl} />
+          </div>
+        ) : (
+          <div className="presentation-brand">
+            <span className="presentation-brand-icon">
+              <Sparkles size={20} />
+            </span>
+            UNDiin<span className="presentation-brand-dot">.</span>
+          </div>
+        )}
 
         <p className="presentation-overline">
-          {activeDraw
-            ? isRolling
-              ? "MEMUTAR NOMOR ACAK · MEMILIH PEMENANG"
-              : activeDraw.status === "SELECTED"
-                ? "HASIL TERPILIH · MENUNGGU KONFIRMASI"
-                : "HASIL DIKONFIRMASI · SIAP DISAHKAN"
-            : rejected
-              ? "HASIL DITOLAK · MENUNGGU UNDIAN ULANG"
-              : event.status === "RUNNING"
-                ? "PENGUNDIAN BERLANGSUNG"
-                : event.status === "COMPLETED"
-                  ? "PENGUNDIAN SELESAI"
-                  : event.status === "ARCHIVED"
-                    ? "ARSIP ACARA RESMI"
-                    : "PANGGUNG SIAP · ACARA TERKUNCI"}
+          {showRemoteWelcome
+            ? "SELAMAT DATANG · ACARA RESMI"
+            : spotlightPrize
+              ? "SOROTAN HADIAH BERIKUTNYA"
+              : activeDraw
+                ? isRolling
+                  ? "MEMUTAR NOMOR ACAK · MEMILIH PEMENANG"
+                  : activeDraw.status === "SELECTED"
+                    ? "HASIL TERPILIH · MENUNGGU KONFIRMASI"
+                    : "HASIL DIKONFIRMASI · SIAP DISAHKAN"
+                : rejected
+                  ? "HASIL DITOLAK · MENUNGGU UNDIAN ULANG"
+                  : event.status === "RUNNING"
+                    ? "PENGUNDIAN BERLANGSUNG"
+                    : event.status === "COMPLETED"
+                      ? "PENGUNDIAN SELESAI"
+                      : event.status === "ARCHIVED"
+                        ? "ARSIP ACARA RESMI"
+                        : "PANGGUNG SIAP · ACARA TERKUNCI"}
         </p>
 
         <h1>{event.title}</h1>
-        <p className="presentation-subtitle">
-          Rayakan kebersamaan, bawa pulang hadiah istimewa.
-        </p>
+        <p className="presentation-subtitle">{stageTheme.tagline}</p>
 
-        <div className="presentation-prize-label">
-          {displayedWinner?.status === "FINALIZED" ? (
-            <Trophy size={18} />
-          ) : rejected ? (
-            <RotateCcw size={18} />
-          ) : (
-            <Sparkles size={18} />
-          )}{" "}
-          {displayedWinner
-            ? displayedWinner.status === "FINALIZED"
-              ? `PEMENANG RESMI · ${displayedWinner.prizeName}`
-              : `MENGUNDI HADIAH · ${displayedWinner.prizeName}`
-            : rejected
-              ? `UNDIAN ULANG${latestDraw?.prizeName ? ` · ${latestDraw.prizeName}` : ""}`
-              : "MENUNGGU SESI UNDIAN DIMULAI"}
-        </div>
-
-        {displayedWinner?.prizeDescription && (
-          <p className="presentation-prize-desc">
-            {displayedWinner.prizeDescription}
-          </p>
-        )}
-
-        {displayedWinner?.prizeImageUrl && (
-          <div className="presentation-prize-image-wrap">
-            <img
-              alt={displayedWinner.prizeName}
-              className="presentation-prize-image"
-              src={displayedWinner.prizeImageUrl}
-            />
-          </div>
-        )}
-
-        {displayedWinner ? (
-          <>
-            <div className="presentation-reel-stage">
-              <RollingReveal
-                className="presentation-number"
-                key={`${displayedWinner.id}-${simulationKey}`}
-                mode={isRolling ? "full" : "recovery"}
-                number={displayedWinner.number}
-                onComplete={handleComplete}
-                onDigitStop={handleDigitStop}
-                tier={displayedWinner.prizeTier}
-              />
-            </div>
-
-            {isRolling ? (
-              <div className="presentation-rolling-card">
-                <div className="presentation-rolling-badge">
-                  <Sparkles className="presentation-spin-icon" size={20} />
-                  <span>MEMUTAR NOMOR ACAK...</span>
-                </div>
-                <p className="presentation-rolling-hint">
-                  {displayedWinner.prizeTier === 1
-                    ? "★ PENGUNDIAN HADIAH UTAMA (GRAND PRIZE) ★"
-                    : displayedWinner.prizeTier === 2
-                      ? "★ PENGUNDIAN HADIAH UTAMA ★"
-                      : "Menentukan kupon pemenang beruntung..."}
-                </p>
+        {showRemoteWelcome ? (
+          <div className="presentation-welcome-stage">
+            <div className="presentation-welcome-metrics">
+              <div className="presentation-welcome-stat">
+                <span>KUPON TERDAFTAR</span>
+                <strong>{activeCouponCount.toLocaleString("id-ID")}</strong>
               </div>
-            ) : (
-              <div className="presentation-winner presentation-winner-revealed">
-                <span className="presentation-winner-kicker">
-                  {displayedWinner.status === "FINALIZED" ? (
-                    <>
-                      <Award size={16} /> Selamat kepada Pemenang Resmi
-                    </>
-                  ) : displayedWinner.status === "CONFIRMED" ? (
-                    <>
-                      <Sparkles size={16} /> Terverifikasi · Menunggu Pengesahan
-                    </>
-                  ) : (
-                    "Hasil Terpilih · Sedang Diverifikasi"
-                  )}
-                </span>
-                <strong>
-                  {displayedWinner.holderName || displayedWinner.number}
-                </strong>
-                <div className="presentation-winner-badges">
-                  <small className="presentation-winner-prize">
-                    <Trophy size={15} /> Pemenang {displayedWinner.prizeName}
+              <div className="presentation-welcome-stat">
+                <span>JENIS HADIAH</span>
+                <strong>{stagePrizes.length}</strong>
+              </div>
+              <div className="presentation-welcome-stat">
+                <span>PEMENANG SAH</span>
+                <strong>{finalizedWinners.length}</strong>
+              </div>
+            </div>
+            {showcasedPrize && (
+              <div
+                className="presentation-spotlight-card"
+                key={showcasedPrize.id}
+              >
+                {showcasedPrize.imageUrl ? (
+                  <img
+                    alt={showcasedPrize.name}
+                    className="presentation-spotlight-img"
+                    src={showcasedPrize.imageUrl}
+                  />
+                ) : (
+                  <span className="presentation-spotlight-fallback">
+                    <Gift size={40} />
+                  </span>
+                )}
+                <div className="presentation-spotlight-copy">
+                  <span className="presentation-spotlight-badge">
+                    TIER {showcasedPrize.tier} ·{" "}
+                    {showcasedPrize.category || "HADIAH UNDIAN"}
+                  </span>
+                  <strong>{showcasedPrize.name}</strong>
+                  <small>
+                    {showcasedPrize.description ||
+                      `${showcasedPrize.quantity} unit siap diperebutkan`}
                   </small>
-                  {displayedWinner.holderName && (
-                    <small className="presentation-winner-coupon">
-                      Kupon #{displayedWinner.number}
-                    </small>
-                  )}
-                  {displayedWinner.selectedBlock && (
-                    <small className="presentation-winner-coupon">
-                      Blok {displayedWinner.selectedBlock}
-                    </small>
-                  )}
                 </div>
               </div>
             )}
-          </>
-        ) : (
-          <div className="presentation-winner presentation-standby-card">
-            <span className="presentation-winner-kicker">
-              {rejected
-                ? "Hasil sebelumnya telah ditolak"
-                : "Belum ada pemenang yang difinalisasi"}
-            </span>
-            <strong>
-              {rejected ? "Menunggu undian ulang" : "Menunggu hasil undian"}
-            </strong>
-            <small>
-              {rejected
-                ? "Hasil berikutnya akan tampil secara langsung setelah dipilih oleh server."
-                : "Siapkan kupon Anda! Nomor pemenang akan segera berputar di layar utama."}
-            </small>
           </div>
+        ) : spotlightPrize ? (
+          <div className="presentation-spotlight-stage">
+            <div className="presentation-spotlight-card featured">
+              {spotlightPrize.imageUrl ? (
+                <img
+                  alt={spotlightPrize.name}
+                  className="presentation-spotlight-img"
+                  src={spotlightPrize.imageUrl}
+                />
+              ) : (
+                <span className="presentation-spotlight-fallback">
+                  <Trophy size={48} />
+                </span>
+              )}
+              <div className="presentation-spotlight-copy">
+                <span className="presentation-spotlight-badge">
+                  <Sparkles size={14} /> TIER {spotlightPrize.tier} · SIAP
+                  DIUNDI SEGERA
+                </span>
+                <strong>{spotlightPrize.name}</strong>
+                <small>
+                  {spotlightPrize.description ||
+                    `${spotlightPrize.quantity} unit hadiah resmi menanti pemenang beruntung.`}
+                </small>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="presentation-prize-label">
+              {displayedWinner?.status === "FINALIZED" ? (
+                <Trophy size={18} />
+              ) : rejected ? (
+                <RotateCcw size={18} />
+              ) : (
+                <Sparkles size={18} />
+              )}{" "}
+              {displayedWinner
+                ? displayedWinner.status === "FINALIZED"
+                  ? `PEMENANG RESMI · ${displayedWinner.prizeName}`
+                  : `MENGUNDI HADIAH · ${displayedWinner.prizeName}`
+                : rejected
+                  ? `UNDIAN ULANG${latestDraw?.prizeName ? ` · ${latestDraw.prizeName}` : ""}`
+                  : "MENUNGGU SESI UNDIAN DIMULAI"}
+            </div>
+
+            {displayedWinner?.prizeDescription && (
+              <p className="presentation-prize-desc">
+                {displayedWinner.prizeDescription}
+              </p>
+            )}
+
+            {displayedWinner?.prizeImageUrl && (
+              <div className="presentation-prize-image-wrap">
+                <img
+                  alt={displayedWinner.prizeName}
+                  className="presentation-prize-image"
+                  src={displayedWinner.prizeImageUrl}
+                />
+              </div>
+            )}
+
+            {displayedWinner ? (
+              <>
+                <div className="presentation-reel-stage">
+                  <RollingReveal
+                    className="presentation-number"
+                    key={`${displayedWinner.id}-${simulationKey}`}
+                    mode={isRolling ? "full" : "recovery"}
+                    number={displayedWinner.number}
+                    onComplete={handleComplete}
+                    onDigitStop={handleDigitStop}
+                    tier={displayedWinner.prizeTier}
+                  />
+                </div>
+
+                {isRolling ? (
+                  <div className="presentation-rolling-card">
+                    <div className="presentation-rolling-badge">
+                      <Sparkles className="presentation-spin-icon" size={20} />
+                      <span>MEMUTAR NOMOR ACAK...</span>
+                    </div>
+                    <p className="presentation-rolling-hint">
+                      {displayedWinner.prizeTier === 1
+                        ? "★ PENGUNDIAN HADIAH UTAMA (GRAND PRIZE) ★"
+                        : displayedWinner.prizeTier === 2
+                          ? "★ PENGUNDIAN HADIAH UTAMA ★"
+                          : "Menentukan kupon pemenang beruntung..."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="presentation-winner-row">
+                    <div className="presentation-winner presentation-winner-revealed">
+                      <span className="presentation-winner-kicker">
+                        {displayedWinner.status === "FINALIZED" ? (
+                          <>
+                            <Award size={16} /> Selamat kepada Pemenang Resmi
+                          </>
+                        ) : displayedWinner.status === "CONFIRMED" ? (
+                          <>
+                            <Sparkles size={16} /> Terverifikasi · Menunggu
+                            Pengesahan
+                          </>
+                        ) : (
+                          "Hasil Terpilih · Sedang Diverifikasi"
+                        )}
+                      </span>
+                      <strong>
+                        {displayedWinner.holderName || displayedWinner.number}
+                      </strong>
+                      <div className="presentation-winner-badges">
+                        <small className="presentation-winner-prize">
+                          <Trophy size={15} /> Pemenang{" "}
+                          {displayedWinner.prizeName}
+                        </small>
+                        {displayedWinner.holderName && (
+                          <small className="presentation-winner-coupon">
+                            Kupon #{displayedWinner.number}
+                          </small>
+                        )}
+                        {displayedWinner.selectedBlock && (
+                          <small className="presentation-winner-coupon">
+                            Blok {displayedWinner.selectedBlock}
+                          </small>
+                        )}
+                      </div>
+                    </div>
+                    {displayedWinner.status === "FINALIZED" &&
+                      latestWinner?.winnerPhotoUrl && (
+                        <div className="presentation-winner-stage-photo">
+                          <img
+                            alt={`Foto ${displayedWinner.holderName || "Pemenang"}`}
+                            src={latestWinner.winnerPhotoUrl}
+                          />
+                          <span>Dokumentasi Penyerahan</span>
+                        </div>
+                      )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="presentation-winner presentation-standby-card">
+                <span className="presentation-winner-kicker">
+                  {rejected
+                    ? "Hasil sebelumnya telah ditolak"
+                    : "Belum ada pemenang yang difinalisasi"}
+                </span>
+                <strong>
+                  {rejected ? "Menunggu undian ulang" : "Menunggu hasil undian"}
+                </strong>
+                <small>
+                  {rejected
+                    ? "Hasil berikutnya akan tampil secara langsung setelah dipilih oleh server."
+                    : "Siapkan kupon Anda! Nomor pemenang akan segera berputar di layar utama."}
+                </small>
+              </div>
+            )}
+          </>
         )}
       </div>
 

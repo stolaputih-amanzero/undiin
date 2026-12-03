@@ -137,10 +137,12 @@ export function RollingReveal({
     };
   }, [mode, number, tier, numericIndices]);
 
+  const isGrandPrize = tier === 1;
+
   return (
     <span
       aria-label={`Nomor kupon ${number}`}
-      className={`${className ?? ""} rolling-reveal ${isComplete ? "rolling-reveal-complete" : ""}`}
+      className={`${className ?? ""} rolling-reveal ${isGrandPrize ? "rolling-reveal-grand" : ""} ${isComplete ? "rolling-reveal-complete" : ""}`}
       role="img"
     >
       {chars.map((char, index) => {
@@ -178,10 +180,14 @@ export function RollingReveal({
               ? "active"
               : "rolling";
 
+        const isFinalDigit =
+          numericIndices.length > 0 &&
+          index === numericIndices[numericIndices.length - 1];
+
         return (
           <span
             aria-hidden="true"
-            className={`rolling-digit-window ${state}`}
+            className={`rolling-digit-window ${state} ${isFinalDigit ? "rolling-digit-final" : ""}`}
             key={`${index}-${char}`}
           >
             {state === "lock" ? (

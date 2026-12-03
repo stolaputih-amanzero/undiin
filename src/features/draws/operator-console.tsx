@@ -14,10 +14,13 @@ import {
   Sparkles,
   Ticket,
   Trophy,
+  Tv,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useToast } from "@/components/ui/feedback";
+import type { StageSceneMode } from "@/features/events/stage-theme";
 import type { OperatorSnapshot } from "./operator-data";
 import { RollingReveal } from "./rolling-reveal";
 
@@ -50,6 +53,19 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   const [reasonNote, setReasonNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [stageBusy, setStageBusy] = useState(false);
+  const toast = useToast();
+
+  const pingPresentationStage = useCallback(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    try {
+      const channel = new BroadcastChannel(`undiin-stage-${eventId}`);
+      channel.postMessage({ type: "REFRESH", at: Date.now() });
+      channel.close();
+    } catch {
+      // ignore broadcast errors
+    }
+  }, [eventId]);
 
   const presentationHref = snapshot.event.presentationToken
     ? `/presentation/${eventId}?token=${encodeURIComponent(snapshot.event.presentationToken)}`
@@ -60,9 +76,38 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
       const fullUrl = new URL(presentationHref, window.location.origin).toString();
       await navigator.clipboard.writeText(fullUrl);
       setCopiedLink(true);
+      toast.success("Tautan rahasia Big Screen disalin ke clipboard.");
       window.setTimeout(() => setCopiedLink(false), 2200);
     } catch {
       setError("Gagal menyalin tautan layar Big Screen.");
+    }
+  }
+
+  async function updateStageScene(command: {
+    scene: StageSceneMode;
+    spotlightPrizeId?: string | null;
+    showWinnersOverlay?: boolean;
+  }) {
+    setStageBusy(true);
+    try {
+      const response = await fetch(`/api/events/${eventId}/stage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(command),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Perintah panggung gagal dikirim.");
+      }
+      pingPresentationStage();
+      await refresh();
+      toast.info("Tampilan layar Big Screen diperbarui.");
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : "Gagal mengendalikan layar panggung.",
+      );
+    } finally {
+      setStageBusy(false);
     }
   }
 
@@ -158,6 +203,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
       ) {
         setFreshDrawId(createdDrawId);
       }
+      pingPresentationStage();
       await refresh();
       return true;
     } catch (cause) {
@@ -208,6 +254,12 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   }
 
   const { draw, nextSlot } = snapshot;
+  const stageState = snapshot.event.stageState ?? {
+    scene: "AUTO" as const,
+    spotlightPrizeId: null,
+    showWinnersOverlay: false,
+    updatedAt: null,
+  };
   const activeStep = !nextSlot
     ? 4
     : !draw
@@ -215,6 +267,48 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
       : draw.status === "SELECTED"
         ? 2
         : 3;
+
+  // Safe keyboard shortcuts for stage operation
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        busy ||
+        rejecting ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLSelectElement ||
+        event.target instanceof HTMLButtonElement
+      ) {
+        return;
+      }
+
+      if (event.code === "Space" && !draw && nextSlot && nextSlot.eligibleCount > 0) {
+        event.preventDefault();
+        void sendAction(`/api/events/${eventId}/operator`, {
+          idempotencyKey: crypto.randomUUID(),
+          prizeId: selectedPrizeId ?? nextSlot.prizeId ?? undefined,
+        });
+      } else if (
+        (event.key === "c" || event.key === "C") &&
+        draw?.status === "SELECTED"
+      ) {
+        event.preventDefault();
+        void sendAction(`/api/draws/${draw.id}/confirm`);
+      } else if (
+        (event.key === "f" || event.key === "F") &&
+        draw?.status === "CONFIRMED"
+      ) {
+        event.preventDefault();
+        void sendAction(`/api/draws/${draw.id}/finalize`);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, rejecting, draw, nextSlot, eventId, selectedPrizeId]);
 
   return (
     <>
@@ -467,6 +561,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                   type="button"
                 >
                   {busy ? "Memproses..." : "Mulai pengundian"}
+                  <kbd className="operator-kbd">Space</kbd>
                   {busy ? <RefreshCw size={18} /> : <ArrowRight size={18} />}
                 </button>
               )}
@@ -478,7 +573,8 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                     onClick={() => void confirmDraw()}
                     type="button"
                   >
-                    <Check size={17} /> Konfirmasi hasil
+                    <Check size={17} /> Konfirmasi hasil{" "}
+                    <kbd className="operator-kbd">C</kbd>
                   </button>
                   <button
                     className="button button-danger draw-action-large"
@@ -498,6 +594,7 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
                   type="button"
                 >
                   {busy ? "Memproses..." : "Finalisasi pemenang"}
+                  <kbd className="operator-kbd">F</kbd>
                   <Check size={18} />
                 </button>
               )}
@@ -577,6 +674,89 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
         </section>
 
         <aside className="operator-side">
+          <section className="panel operator-director-card">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">STAGE DIRECTOR</p>
+                <h2>Kendali Layar Proyektor</h2>
+              </div>
+              <span className="status-check">
+                <Tv size={19} />
+              </span>
+            </div>
+            <p className="operator-director-desc">
+              Ubah tampilan panggung Big Screen secara jarak jauh tanpa
+              menyentuh laptop proyektor.
+            </p>
+            <div className="operator-director-grid">
+              <button
+                className={`operator-scene-btn ${stageState.scene === "AUTO" ? "active" : ""}`}
+                disabled={stageBusy}
+                onClick={() =>
+                  void updateStageScene({
+                    scene: "AUTO",
+                    spotlightPrizeId: null,
+                    showWinnersOverlay: stageState.showWinnersOverlay,
+                  })
+                }
+                type="button"
+              >
+                <Radio size={15} />
+                <span>Otomatis (Live Draw)</span>
+              </button>
+              <button
+                className={`operator-scene-btn ${stageState.scene === "WELCOME" ? "active" : ""}`}
+                disabled={stageBusy}
+                onClick={() =>
+                  void updateStageScene({
+                    scene: "WELCOME",
+                    spotlightPrizeId: null,
+                    showWinnersOverlay: false,
+                  })
+                }
+                type="button"
+              >
+                <Sparkles size={15} />
+                <span>Welcome Loop</span>
+              </button>
+              <button
+                className={`operator-scene-btn ${stageState.scene === "SPOTLIGHT" ? "active" : ""}`}
+                disabled={stageBusy || !nextSlot?.prizeId}
+                onClick={() =>
+                  void updateStageScene({
+                    scene: "SPOTLIGHT",
+                    spotlightPrizeId:
+                      selectedPrizeId ?? nextSlot?.prizeId ?? null,
+                    showWinnersOverlay: false,
+                  })
+                }
+                type="button"
+              >
+                <Gift size={15} />
+                <span>Sorot Hadiah Terpilih</span>
+              </button>
+              <button
+                className={`operator-scene-btn ${stageState.showWinnersOverlay ? "active" : ""}`}
+                disabled={stageBusy}
+                onClick={() =>
+                  void updateStageScene({
+                    scene: stageState.scene,
+                    spotlightPrizeId: stageState.spotlightPrizeId,
+                    showWinnersOverlay: !stageState.showWinnersOverlay,
+                  })
+                }
+                type="button"
+              >
+                <Trophy size={15} />
+                <span>
+                  {stageState.showWinnersOverlay
+                    ? "Tutup Rekap Pemenang"
+                    : "Buka Rekap Pemenang"}
+                </span>
+              </button>
+            </div>
+          </section>
+
           <section className="panel operator-status-card">
             <div className="panel-heading">
               <div>

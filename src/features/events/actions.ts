@@ -719,7 +719,84 @@ export async function rotatePresentationToken(
   }
 
   revalidatePath(`/events/${eventId}`);
-  revalidatePath(`/operator/${eventId}`);
-  revalidatePath("/presentation");
+  revalidatePath(`/events/${eventId}/settings`);
   return { token: updated };
+}
+
+const stageBrandingSchema = z.object({
+  eventId: z.string().uuid(),
+  preset: z.enum([
+    "royal-obsidian",
+    "emerald-prestige",
+    "crimson-celebration",
+    "sapphire-broadcast",
+  ]),
+  tagline: z.string().trim().max(160),
+});
+
+export async function updateStageBranding(
+  _previousState: EventFormState,
+  formData: FormData,
+): Promise<EventFormState> {
+  const actor = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const parsed = stageBrandingSchema.safeParse({
+    eventId: formData.get("eventId"),
+    preset: formData.get("preset"),
+    tagline: formData.get("tagline") ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: "Pilih tema panggung dan pastikan tagline maksimal 160 karakter." };
+  }
+
+  const { eventId, preset, tagline } = parsed.data;
+  const themeJson = {
+    preset,
+    tagline: tagline || "Rayakan kebersamaan, bawa pulang hadiah istimewa.",
+  };
+
+  const outcome = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: events.id, status: events.status, themeJson: events.themeJson })
+      .from(events)
+      .where(eq(events.id, eventId))
+      .for("update")
+      .limit(1);
+
+    if (!existing) {
+      return "NOT_FOUND" as const;
+    }
+    if (existing.status !== "DRAFT" && existing.status !== "READY") {
+      return "LOCKED" as const;
+    }
+
+    await tx
+      .update(events)
+      .set({ themeJson, updatedAt: new Date() })
+      .where(eq(events.id, eventId));
+
+    await tx.insert(auditLogs).values({
+      eventId,
+      actorId: actor.id,
+      action: "EVENT_THEME_UPDATED",
+      entityType: "event",
+      entityId: eventId,
+      beforeJson: existing.themeJson,
+      afterJson: themeJson,
+    });
+
+    return "UPDATED" as const;
+  });
+
+  if (outcome === "NOT_FOUND") {
+    return { error: "Acara tidak ditemukan." };
+  }
+  if (outcome === "LOCKED") {
+    return { error: "Tema panggung tidak dapat diubah setelah acara dikunci." };
+  }
+
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/events/${eventId}/settings`);
+  revalidatePath(`/presentation/${eventId}`);
+  return { success: "Tema dan identitas panggung berhasil disimpan." };
 }

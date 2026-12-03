@@ -7,6 +7,8 @@ import { EventSubnav } from "@/components/event-subnav";
 import { AnimationSettingsForm } from "@/features/events/animation-settings-form";
 import { DrawStrategyForm } from "@/features/events/draw-strategy-form";
 import { EventForm } from "@/features/events/event-form";
+import { StageBrandingForm } from "@/features/events/stage-branding-form";
+import { parseStageTheme } from "@/features/events/stage-theme";
 import { updateEvent } from "@/features/events/actions";
 import { requirePageRole } from "@/lib/auth/require-role";
 import { eventConfigs, events } from "@/db/schema";
@@ -63,6 +65,8 @@ export default async function EventSettingsPage({ params }: Props) {
     notFound();
   }
 
+  const stageTheme = parseStageTheme(event.themeJson);
+
   return (
     <AppShell>
       <div className="back-link-wrap">
@@ -92,6 +96,9 @@ export default async function EventSettingsPage({ params }: Props) {
         </a>
         <a className="settings-nav-pill" href="#animasi-undian">
           <Sparkles size={14} /> Animasi & Presentasi
+        </a>
+        <a className="settings-nav-pill" href="#tema-panggung">
+          <Sparkles size={14} /> Tema & Logo Panggung
         </a>
       </nav>
 
@@ -171,6 +178,31 @@ export default async function EventSettingsPage({ params }: Props) {
           confettiEnabled={config?.animationConfig.confettiEnabled !== false}
           eventId={event.id}
           soundEnabled={config?.animationConfig.soundEnabled !== false}
+        />
+      </section>
+
+      {/* Section 4: Tema & Logo Panggung */}
+      <section
+        className="panel event-settings-panel"
+        id="tema-panggung"
+      >
+        <div className="settings-section-heading">
+          <div className="settings-section-icon-badge icon-badge-indigo">
+            <Sparkles size={20} />
+          </div>
+          <div>
+            <p className="eyebrow">BRANDING & VISUAL</p>
+            <h2>Tema &amp; Logo Panggung</h2>
+            <p>
+              Unggah logo acara dan pilih tema visual layar Big Screen yang sesuai dengan karakter acara Anda.
+            </p>
+          </div>
+        </div>
+        <StageBrandingForm
+          eventId={event.id}
+          initialLogoUrl={event.logoUrl}
+          initialPreset={stageTheme.preset}
+          initialTagline={stageTheme.tagline}
         />
       </section>
     </AppShell>

@@ -126,3 +126,4 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
+

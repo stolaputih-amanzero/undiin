@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getEnv } from "./env";
 
 type UploadImageParams = {
-  folder: "winners" | "prizes";
+  folder: "winners" | "prizes" | "logos";
   filename: string;
   buffer: Buffer;
   contentType: string;

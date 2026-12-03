@@ -93,3 +93,4 @@ export async function changeOwnPassword(
 
   return { success: "Password berhasil diperbarui." };
 }
+

@@ -25,6 +25,11 @@ import {
 } from "../../db/schema";
 import type { db } from "../../lib/db";
 import {
+  parseStageState,
+  parseStageTheme,
+  type StageDirectorState,
+} from "../events/stage-theme";
+import {
   buildEligiblePool,
   DrawEngineError,
   executeDrawInTransaction,
@@ -53,6 +58,7 @@ export type OperatorSnapshot = {
     title: string;
     status: "LOCKED" | "RUNNING";
     presentationToken: string | null;
+    stageState: StageDirectorState;
   };
   remainingSlots: number;
   availablePrizes: AvailablePrizeOption[];
@@ -389,6 +395,7 @@ export async function getOperatorSnapshot(
         title: events.title,
         status: events.status,
         presentationToken: events.presentationToken,
+        stageState: events.stageState,
       })
       .from(events)
       .where(eq(events.id, eventId))
@@ -396,6 +403,8 @@ export async function getOperatorSnapshot(
     if (!event || (event.status !== "LOCKED" && event.status !== "RUNNING")) {
       return null;
     }
+
+    const parsedStageState = parseStageState(event.stageState);
 
     let presentationToken = event.presentationToken;
     if (!presentationToken) {
@@ -420,6 +429,7 @@ export async function getOperatorSnapshot(
           title: event.title,
           status: event.status,
           presentationToken,
+          stageState: parsedStageState,
         },
         remainingSlots,
         availablePrizes: [],
@@ -435,6 +445,7 @@ export async function getOperatorSnapshot(
         title: event.title,
         status: event.status,
         presentationToken,
+        stageState: parsedStageState,
       },
       remainingSlots,
       availablePrizes,
@@ -594,6 +605,7 @@ export async function getLatestFinalizedWinner(eventId: string) {
       prizeImageUrl: prizes.imageUrl,
       prizeDescription: prizes.description,
       prizeTier: prizes.tier,
+      winnerPhotoUrl: winners.photoUrl,
       finalizedAt: draws.finalizedAt,
     })
     .from(draws)
@@ -614,7 +626,14 @@ export async function getLatestFinalizedWinner(eventId: string) {
 export async function getEventForPresentation(eventId: string) {
   const { db } = await import("../../lib/db");
   const [event] = await db
-    .select({ id: events.id, title: events.title, status: events.status })
+    .select({
+      id: events.id,
+      title: events.title,
+      status: events.status,
+      logoUrl: events.logoUrl,
+      themeJson: events.themeJson,
+      stageState: events.stageState,
+    })
     .from(events)
     .where(
       and(
@@ -632,6 +651,8 @@ export async function getEventForPresentation(eventId: string) {
     latestWinner,
     [latestDraw],
     finalizedWinners,
+    stagePrizes,
+    [couponCountRow],
   ] = await Promise.all([
     db
       .select({
@@ -709,6 +730,23 @@ export async function getEventForPresentation(eventId: string) {
         and(eq(drawSessions.eventId, eventId), eq(draws.status, "FINALIZED")),
       )
       .orderBy(asc(prizes.tier), asc(draws.sequenceNo)),
+    db
+      .select({
+        id: prizes.id,
+        name: prizes.name,
+        category: prizes.category,
+        tier: prizes.tier,
+        quantity: prizes.quantity,
+        imageUrl: prizes.imageUrl,
+        description: prizes.description,
+      })
+      .from(prizes)
+      .where(and(eq(prizes.eventId, eventId), eq(prizes.status, "ACTIVE")))
+      .orderBy(asc(prizes.tier), asc(prizes.drawOrder)),
+    db
+      .select({ total: count() })
+      .from(coupons)
+      .where(and(eq(coupons.eventId, eventId), eq(coupons.status, "ACTIVE"))),
   ]);
 
   const rawAnimation = (config?.animationConfig ?? {}) as {
@@ -723,10 +761,19 @@ export async function getEventForPresentation(eventId: string) {
   };
 
   return {
-    event,
+    event: {
+      id: event.id,
+      title: event.title,
+      status: event.status,
+      logoUrl: event.logoUrl,
+      theme: parseStageTheme(event.themeJson),
+      stageState: parseStageState(event.stageState),
+    },
     latestWinner,
     latestDraw: latestDraw ?? null,
     finalizedWinners,
+    stagePrizes,
+    activeCouponCount: Number(couponCountRow?.total ?? 0),
     animationConfig,
   };
 }
