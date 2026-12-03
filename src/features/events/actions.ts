@@ -20,7 +20,11 @@ import {
   type EventFormState,
   type EventFormValues,
 } from "./form-schema";
-import { HYBRID_BLOCK_STRATEGY, isHybridBlockStrategy } from "./draw-strategy";
+import {
+  buildHybridBlockStrategy,
+  getHybridCategories,
+  isHybridBlockStrategy,
+} from "./draw-strategy";
 import { getEventReadiness } from "./readiness";
 import { z } from "zod";
 
@@ -247,10 +251,12 @@ export async function saveDrawStrategy(
     .object({
       eventId: z.uuid(),
       drawStrategy: z.enum(["RANDOM", "HYBRID"]),
+      hybridCategories: z.string().trim().max(300).optional(),
     })
     .safeParse({
       eventId: formData.get("eventId"),
       drawStrategy: formData.get("drawStrategy"),
+      hybridCategories: formData.get("hybridCategories") ?? undefined,
     });
 
   if (!parsed.success) {
@@ -258,6 +264,13 @@ export async function saveDrawStrategy(
   }
 
   const { eventId, drawStrategy } = parsed.data;
+  const rawCategories = (parsed.data.hybridCategories ?? "Hiburan")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const nextBlockStrategy =
+    drawStrategy === "HYBRID" ? buildHybridBlockStrategy(rawCategories) : null;
+
   const outcome = await db.transaction(async (tx) => {
     const [event] = await tx
       .select()
@@ -283,17 +296,22 @@ export async function saveDrawStrategy(
     if (!config) {
       return "CONFIG_NOT_FOUND" as const;
     }
+
+    const prevCategories = getHybridCategories(config.blockStrategy).join(",");
+    const nextCategories = nextBlockStrategy
+      ? getHybridCategories(nextBlockStrategy).join(",")
+      : "";
     if (config.drawStrategy === drawStrategy) {
       if (
         (drawStrategy === "RANDOM" && config.blockStrategy === null) ||
-        isHybridBlockStrategy(config.blockStrategy)
+        (isHybridBlockStrategy(config.blockStrategy) &&
+          prevCategories === nextCategories)
       ) {
         return "UNCHANGED" as const;
       }
     }
 
-    const blockStrategy =
-      drawStrategy === "HYBRID" ? HYBRID_BLOCK_STRATEGY : null;
+    const blockStrategy = nextBlockStrategy;
     const [updated] = await tx
       .update(eventConfigs)
       .set({
@@ -799,4 +817,115 @@ export async function updateStageBranding(
   revalidatePath(`/events/${eventId}/settings`);
   revalidatePath(`/presentation/${eventId}`);
   return { success: "Tema dan identitas panggung berhasil disimpan." };
+}
+
+export async function duplicateEvent(
+  eventId: string,
+): Promise<{ error?: string }> {
+  const actor = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  if (!isUuid(eventId)) {
+    return { error: "ID acara tidak valid." };
+  }
+
+  const clonedId = await db.transaction(async (tx) => {
+    const [source] = await tx
+      .select()
+      .from(events)
+      .where(eq(events.id, eventId))
+      .limit(1);
+    if (!source) {
+      return null;
+    }
+
+    const [sourceConfig] = await tx
+      .select()
+      .from(eventConfigs)
+      .where(eq(eventConfigs.eventId, source.id))
+      .limit(1);
+
+    const sourcePrizes = await tx
+      .select()
+      .from(prizes)
+      .where(and(eq(prizes.eventId, source.id), eq(prizes.status, "ACTIVE")));
+
+    const baseTitle = `${source.title} (Salinan)`.slice(0, 200);
+    const [createdEvent] = await tx
+      .insert(events)
+      .values({
+        title: baseTitle,
+        slug: createSlug(baseTitle),
+        description: source.description,
+        location: source.location,
+        status: "DRAFT",
+        logoUrl: source.logoUrl,
+        themeJson: source.themeJson,
+        presentationToken: randomBytes(20).toString("base64url"),
+        createdBy: actor.id,
+      })
+      .returning();
+
+    await tx.insert(eventConfigs).values({
+      eventId: createdEvent.id,
+      couponFormat: sourceConfig?.couponFormat ?? {
+        preserveLeadingZeros: true,
+        duplicatePolicy: "REJECT",
+      },
+      allowRepeatWinner: sourceConfig?.allowRepeatWinner ?? false,
+      drawStrategy: sourceConfig?.drawStrategy ?? "RANDOM",
+      blockStrategy: sourceConfig?.blockStrategy ?? null,
+      animationConfig: sourceConfig?.animationConfig ?? {
+        revealMode: "LEFT_TO_RIGHT",
+        soundEnabled: true,
+        confettiEnabled: true,
+      },
+    });
+
+    for (const prize of sourcePrizes) {
+      const [createdPrize] = await tx
+        .insert(prizes)
+        .values({
+          eventId: createdEvent.id,
+          name: prize.name,
+          description: prize.description,
+          imageUrl: prize.imageUrl,
+          category: prize.category,
+          tier: prize.tier,
+          quantity: prize.quantity,
+          drawOrder: prize.drawOrder,
+          status: "ACTIVE",
+          eligibilityRule: prize.eligibilityRule,
+        })
+        .returning();
+
+      if (prize.quantity > 0) {
+        const slotRows = Array.from({ length: prize.quantity }, (_, idx) => ({
+          prizeId: createdPrize.id,
+          slotNumber: idx + 1,
+        }));
+        await tx.insert(prizeSlots).values(slotRows);
+      }
+    }
+
+    await tx.insert(auditLogs).values({
+      eventId: createdEvent.id,
+      actorId: actor.id,
+      action: "EVENT_DUPLICATED",
+      entityType: "event",
+      entityId: createdEvent.id,
+      afterJson: {
+        sourceEventId: source.id,
+        sourceTitle: source.title,
+        copiedPrizes: sourcePrizes.length,
+      },
+    });
+
+    return createdEvent.id;
+  });
+
+  if (!clonedId) {
+    return { error: "Acara sumber tidak ditemukan." };
+  }
+
+  revalidatePath("/events");
+  redirect(`/events/${clonedId}`);
 }

@@ -12,7 +12,10 @@ import {
   prizeSlots,
   winners,
 } from "../db/schema";
-import { isHybridBlockStrategy } from "../features/events/draw-strategy";
+import {
+  getHybridCategories,
+  isHybridBlockStrategy,
+} from "../features/events/draw-strategy";
 
 export type EligibleCoupon = {
   id: string;
@@ -184,10 +187,13 @@ export function resolvePrizeSlot(
     );
   }
 
-  const isEntertainmentPrize =
-    prize.category?.trim().toLocaleUpperCase() === "HIBURAN";
+  const hybridCategories = getHybridCategories(input.blockStrategy);
+  const prizeCategoryUpper = prize.category?.trim().toLocaleUpperCase("en-US");
+  const isHybridCategoryPrize =
+    Boolean(prizeCategoryUpper) &&
+    hybridCategories.includes(prizeCategoryUpper!);
   const strategy =
-    isEntertainmentPrize && eventStrategy === "HYBRID" ? "HYBRID" : "RANDOM";
+    isHybridCategoryPrize && eventStrategy === "HYBRID" ? "HYBRID" : "RANDOM";
   if (prize.status !== "ACTIVE") {
     throw new DrawEngineError(
       "PRIZE_NOT_ACTIVE",
@@ -890,6 +896,7 @@ export async function executeDrawInTransaction(
   let selectedBlockPoolSize = eligibleCoupons.length;
   let blockWinnerCounts = new Map<string, number>();
   if (resolvedSlot.strategy === "HYBRID") {
+    const hybridCategories = getHybridCategories(config.blockStrategy);
     const hiburanWinnerRows = await tx
       .select({ blockKey: coupons.blockKey })
       .from(winners)
@@ -899,7 +906,10 @@ export async function executeDrawInTransaction(
         and(
           eq(winners.eventId, event.id),
           eq(winners.status, "CONFIRMED"),
-          sql`upper(btrim(${prizes.category})) = 'HIBURAN'`,
+          sql`upper(btrim(${prizes.category})) in (${sql.join(
+            hybridCategories.map((cat) => sql`${cat}`),
+            sql`, `,
+          )})`,
         ),
       );
     blockWinnerCounts = countWinnersByBlock(hiburanWinnerRows);

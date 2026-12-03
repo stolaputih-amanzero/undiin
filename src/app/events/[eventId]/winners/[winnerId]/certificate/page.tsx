@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
+import QRCode from "qrcode";
 import { auth } from "@/auth";
+import { getEnv } from "@/lib/env";
 import { isUserRole } from "@/lib/auth/roles";
 import { getWinnerCertificate } from "@/features/events/results-data";
 import { CertificateActions } from "@/features/events/certificate-actions";
@@ -77,6 +79,13 @@ export default async function WinnerCertificatePage({
   }
 
   const { event, winner } = data;
+  const appUrl = getEnv().APP_URL.replace(/\/+$/, "");
+  const verifyUrl = `${appUrl}/verify/${winner.id}`;
+  const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+    width: 112,
+    margin: 1,
+    color: { dark: "#0f172a", light: "#ffffff" },
+  });
 
   return (
     <div className="certificate-page-wrap">
@@ -235,12 +244,20 @@ export default async function WinnerCertificatePage({
             </div>
           </div>
 
-          {/* Security Hash Bar */}
+          {/* Security Hash Bar + QR Verifikasi */}
           <div className="certificate-hash-bar">
-            <span>KODE KEAMANAN DOKUMEN:</span>
-            <code>
-              WINNER-VERIFY-{winner.id.toUpperCase()} · DRAW-HASH-{winner.sequenceNo}-{winner.couponNumber}
-            </code>
+            <div className="certificate-hash-copy">
+              <span>KODE KEAMANAN &amp; VERIFIKASI ONLINE:</span>
+              <code>
+                WINNER-VERIFY-{winner.id.toUpperCase()} · DRAW-HASH-{winner.sequenceNo}-{winner.couponNumber}
+              </code>
+              <small>Pindai QR untuk cek keaslian di {verifyUrl}</small>
+            </div>
+            <img
+              alt="QR Verifikasi Sertifikat"
+              className="certificate-qr-img"
+              src={qrDataUrl}
+            />
           </div>
 
           {/* Signatures & Seal */}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Command,
+  FileSearch,
   Gift,
   LayoutList,
   MonitorPlay,
@@ -9,7 +10,13 @@ import {
   Trophy,
 } from "lucide-react";
 
-type EventTab = "overview" | "prizes" | "coupons" | "settings" | "results";
+type EventTab =
+  | "overview"
+  | "prizes"
+  | "coupons"
+  | "settings"
+  | "results"
+  | "audit";
 
 type Props = {
   eventId: string;
@@ -66,6 +73,13 @@ export function EventSubnav({
       label: "Hasil & Penutupan",
       href: `/events/${eventId}/results`,
       icon: Trophy,
+      show: true,
+    },
+    {
+      key: "audit" as const,
+      label: "Jejak Audit",
+      href: `/events/${eventId}/audit`,
+      icon: FileSearch,
       show: true,
     },
   ];

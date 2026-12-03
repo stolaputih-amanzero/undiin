@@ -17,13 +17,18 @@ const initialState: EventFormState = {};
 export function DrawStrategyForm({
   eventId,
   drawStrategy,
+  hybridCategories = ["HIBURAN"],
   canEdit,
 }: {
   eventId: string;
   drawStrategy: "RANDOM" | "HYBRID";
+  hybridCategories?: string[];
   canEdit: boolean;
 }) {
   const [strategy, setStrategy] = useState(drawStrategy);
+  const [categoriesInput, setCategoriesInput] = useState(
+    hybridCategories.join(", "),
+  );
   const [state, formAction, pending] = useActionState(
     saveDrawStrategy,
     initialState,
@@ -107,8 +112,25 @@ export function DrawStrategyForm({
             </div>
           </div>
           <p className="policy-card-intro">
-            Saat hadiah berkategori Hiburan diundi, sistem mencari blok eligible dengan jumlah pemenang paling sedikit. Jika terdapat beberapa blok dengan skor terendah yang sama, blok dipilih secara acak, kemudian kupon pemenang diambil dari blok tersebut.
+            Saat hadiah pada kategori yang dipilih diundi, sistem mencari blok
+            eligible dengan jumlah pemenang paling sedikit. Jika terdapat
+            beberapa blok dengan skor terendah yang sama, blok dipilih secara
+            acak, kemudian kupon pemenang diambil dari blok tersebut.
           </p>
+          <label className="form-field" style={{ marginBottom: "14px" }}>
+            <span>
+              Kategori hadiah yang memakai pemerataan blok (pisahkan dengan koma)
+            </span>
+            <input
+              disabled={!canEdit}
+              maxLength={300}
+              name="hybridCategories"
+              onChange={(e) => setCategoriesInput(e.target.value)}
+              placeholder="Contoh: Hiburan, Doorprize"
+              type="text"
+              value={categoriesInput}
+            />
+          </label>
           <div className="policy-metrics-grid">
             <div className="policy-metric-pill">
               <span className="policy-metric-label">Sumber Blok Kupon</span>

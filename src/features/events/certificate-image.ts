@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import type { WinnerDetailItem } from "./winners-table";
 
 type EventInfo = {
@@ -406,27 +407,55 @@ export async function downloadWinnerCertificateJpg(
   ctx.lineTo(80 + colW, tableY + tableH);
   ctx.stroke();
 
-  // 7. Security Hash & Verification Seal Banner
-  const sealY = 1080;
+  // 7. Security Hash & Verification QR Banner
+  const sealY = 1072;
   ctx.fillStyle = "#f8fafc";
   ctx.strokeStyle = "#cbd5e1";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(80, sealY, tableW, 60, 8);
+  ctx.roundRect(80, sealY, tableW, 88, 8);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#475569";
   ctx.font = "600 12px 'Inter', system-ui, sans-serif";
-  ctx.fillText("KODE KEAMANAN DOKUMEN (IMMUTABLE AUDIT TRAIL ID):", 105, sealY + 26);
+  ctx.fillText("KODE KEAMANAN & VERIFIKASI ONLINE (IMMUTABLE AUDIT TRAIL):", 105, sealY + 28);
 
   ctx.fillStyle = "#1e293b";
   ctx.font = "bold 13px 'Courier New', monospace";
   ctx.fillText(
     `WINNER-VERIFY-${winner.id.toUpperCase()} · DRAW-HASH-${winner.sequenceNo}-${winner.couponNumber}`,
     105,
-    sealY + 46,
+    sealY + 50,
   );
+
+  const verifyUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/verify/${winner.id}`
+      : `/verify/${winner.id}`;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px 'Inter', system-ui, sans-serif";
+  ctx.fillText(`Pindai QR di kanan untuk verifikasi keaslian: ${verifyUrl}`, 105, sealY + 72);
+
+  try {
+    const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+      width: 140,
+      margin: 1,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    });
+    const qrImg = new Image();
+    qrImg.src = qrDataUrl;
+    await new Promise<void>((resolve) => {
+      if (qrImg.complete) resolve();
+      else {
+        qrImg.onload = () => resolve();
+        qrImg.onerror = () => resolve();
+      }
+    });
+    ctx.drawImage(qrImg, 80 + tableW - 86, sealY + 6, 76, 76);
+  } catch {
+    // ignore QR generation fallback
+  }
 
   // 8. Signatures Block
   const sigY = 1180;

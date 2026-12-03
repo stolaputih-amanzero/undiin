@@ -9065,3 +9065,251 @@ textarea:focus-visible {
   font-size: 10.5px;
   font-weight: 700;
 }
+/* ==========================================================================
+   FASE D — Audit Trail Explorer, Certificate QR & Public Verification
+   ========================================================================== */
+
+/* ---- Audit Trail Explorer ---- */
+.audit-panel {
+  margin-top: 18px;
+}
+.audit-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.audit-filter-bar input {
+  flex: 1 1 240px;
+  min-height: 36px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.audit-filter-bar select {
+  min-height: 36px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.audit-table {
+  min-width: 860px;
+}
+.audit-time-col {
+  color: #475569;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.audit-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #eef2ff;
+  padding: 3px 10px;
+  color: #3730a3;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.audit-action-code {
+  display: block;
+  margin-top: 3px;
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.audit-actor-role {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+}
+.audit-entity-tag {
+  display: inline-block;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  padding: 2px 7px;
+  color: #475569;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.audit-reason-note {
+  margin: 4px 0 0;
+  color: #334155;
+  font-size: 12px;
+  font-style: italic;
+}
+.audit-json-details summary {
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.audit-json-details pre {
+  max-width: 340px;
+  max-height: 160px;
+  overflow: auto;
+  margin: 6px 0 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #0f172a;
+  padding: 8px 10px;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.audit-empty-diff {
+  color: #94a3b8;
+}
+
+/* ---- Certificate QR Code ---- */
+.certificate-hash-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.certificate-hash-copy small {
+  color: #64748b;
+  font-size: 8.5px;
+  overflow-wrap: anywhere;
+}
+.certificate-qr-img {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+/* ---- Public Certificate Verification Page (/verify/[winnerId]) ---- */
+.verify-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.1), transparent 45%),
+    #f4f6fb;
+  padding: 24px;
+}
+.verify-card {
+  width: min(100%, 540px);
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 32px;
+  box-shadow: 0 24px 50px -16px rgba(15, 23, 42, 0.16);
+}
+.verify-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  color: #4338ca;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.verify-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.verify-status-banner.confirmed {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+.verify-status-banner.voided {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.verify-status-banner strong {
+  display: block;
+  font-size: 14px;
+}
+.verify-status-banner small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.9;
+}
+.verify-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 20px 0;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #f8fafc;
+  padding: 18px;
+  text-align: center;
+}
+.verify-coupon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.verify-coupon-number {
+  margin: 4px 0;
+  color: #3730a3;
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.verify-holder-name {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+}
+.verify-details {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.verify-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 10px;
+}
+.verify-details > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.verify-details dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.verify-details dd {
+  margin: 0;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.verify-id-code {
+  font-family: var(--font-mono);
+  font-size: 12px !important;
+  color: #475569 !important;
+  overflow-wrap: anywhere;
+}

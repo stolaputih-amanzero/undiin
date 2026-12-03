@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { AnimationSettingsForm } from "@/features/events/animation-settings-form";
 import { DrawStrategyForm } from "@/features/events/draw-strategy-form";
+import { getHybridCategories } from "@/features/events/draw-strategy";
 import { EventForm } from "@/features/events/event-form";
 import { StageBrandingForm } from "@/features/events/stage-branding-form";
 import { parseStageTheme } from "@/features/events/stage-theme";
@@ -154,6 +155,7 @@ export default async function EventSettingsPage({ params }: Props) {
           canEdit
           drawStrategy={config?.drawStrategy ?? "RANDOM"}
           eventId={event.id}
+          hybridCategories={getHybridCategories(config?.blockStrategy)}
         />
       </section>
 

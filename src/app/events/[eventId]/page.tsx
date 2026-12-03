@@ -15,6 +15,7 @@ import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { LockEventForm } from "@/features/events/lock-event-form";
+import { DuplicateEventButton } from "@/features/events/duplicate-event-button";
 import { getEventReadiness } from "@/features/events/readiness";
 import { canManageEvents } from "@/lib/auth/roles";
 import {
@@ -193,6 +194,7 @@ export default async function EventOverviewPage({ params }: Props) {
             <span />
             {statusLabel}
           </span>
+          {canManage && <DuplicateEventButton eventId={event.id} />}
           {editable && (
             <Link
               className="button button-quiet"
