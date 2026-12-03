@@ -1,12 +1,16 @@
 /**
- * Broadcast-grade Web Audio synthesizer for UNDiin Big Screen & Gala Stage.
+ * High-Adrenaline Broadcast Gala Web Audio Engine for UNDiin Big Screen.
  *
  * Features:
- * - Master DynamicsCompressor bus (anti-clipping broadcast punch)
- * - Procedural Stereo Concert Hall Convolution Reverb (warm ballroom acoustics)
- * - Escalating Rolling Tension Bed (sub-bass drone + accelerating heartbeat + mechanical reel whirr)
- * - Precision Vault-Lock Digit Stop (heavy mechanical thump + ascending heroic chime scale)
- * - Cinema Orchestral Fanfare (impact drop + stereo brass ensemble + harp glissando + crash cymbal + arena applause swell)
+ * - Master DynamicsCompressor bus (punchy, broadcast-leveled, zero clipping)
+ * - Procedural Stereo Concert Hall Convolution Reverb (warm arena acoustics)
+ * - Live Adrenaline Tension Bed:
+ *     * Stereo Snare Drum Roll Crescendo (accelerates & swells to blazing 32nd-note climax)
+ *     * Wheel-of-Fortune Mechanical Peg Ticks (fast spin -> dramatic deceleration in final suspense)
+ *     * Driving Stadium Kick/Tom Pulse (doubles tempo as digits lock)
+ *     * Aggressive Final Pitch Riser + Dramatic Silence Breath right before reveal BOOM!
+ * - Precision Vault-Lock Digit Stop (heavy mechanical slam + ascending heroic chime scale)
+ * - Arena Victory Fanfare (sub-bass cannon + punchy brass stabs + full orchestra chord + harp glissando + crowd cheer)
  * - Stereo-Panned Multi-Stage Firework Detonations with sparkling crackle tails
  */
 
@@ -45,11 +49,7 @@ export function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-/**
- * Generates a natural stereo Concert Hall Impulse Response (2.3s)
- * with early reflections and warm high-frequency air damping.
- */
-function createConcertHallIR(ctx: AudioContext, duration = 2.3): AudioBuffer {
+function createConcertHallIR(ctx: AudioContext, duration = 2.1): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * duration);
   const impulse = ctx.createBuffer(2, length, sampleRate);
@@ -59,16 +59,14 @@ function createConcertHallIR(ctx: AudioContext, duration = 2.3): AudioBuffer {
     let lp = 0;
     for (let i = 0; i < length; i++) {
       const t = i / length;
-      // Smooth exponential decay with subtle pre-delay swell
       const env =
-        i < sampleRate * 0.015
-          ? (i / (sampleRate * 0.015)) * 0.35
-          : Math.pow(1 - t, 2.75);
+        i < sampleRate * 0.012
+          ? (i / (sampleRate * 0.012)) * 0.35
+          : Math.pow(1 - t, 2.8);
       const white = Math.random() * 2 - 1;
-      // Simple one-pole lowpass to simulate warm hall absorption over time
-      const damp = 0.25 + 0.55 * (1 - t);
+      const damp = 0.28 + 0.52 * (1 - t);
       lp = lp + damp * (white - lp);
-      data[i] = lp * env * 0.65;
+      data[i] = lp * env * 0.62;
     }
   }
   return impulse;
@@ -82,7 +80,6 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const data = buffer.getChannelData(ch);
-    // Pink-ish warm noise via Paul Kellet approximation
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -91,7 +88,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
       b0 = 0.99765 * b0 + white * 0.099046;
       b1 = 0.963 * b1 + white * 0.2965164;
       b2 = 0.57 * b2 + white * 1.0526913;
-      data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.16;
+      data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.2;
     }
   }
   cachedNoiseBuffer = buffer;
@@ -104,24 +101,24 @@ function getMasterBus(ctx: AudioContext): MasterBus {
   }
 
   const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.setValueAtTime(-14, ctx.currentTime);
-  compressor.knee.setValueAtTime(16, ctx.currentTime);
-  compressor.ratio.setValueAtTime(4, ctx.currentTime);
-  compressor.attack.setValueAtTime(0.004, ctx.currentTime);
-  compressor.release.setValueAtTime(0.18, ctx.currentTime);
+  compressor.threshold.setValueAtTime(-12, ctx.currentTime);
+  compressor.knee.setValueAtTime(14, ctx.currentTime);
+  compressor.ratio.setValueAtTime(4.5, ctx.currentTime);
+  compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+  compressor.release.setValueAtTime(0.16, ctx.currentTime);
 
   const masterOut = ctx.createGain();
-  masterOut.gain.setValueAtTime(0.92, ctx.currentTime);
+  masterOut.gain.setValueAtTime(0.95, ctx.currentTime);
 
   const dry = ctx.createGain();
   dry.gain.setValueAtTime(1.0, ctx.currentTime);
   dry.connect(compressor);
 
   const convolver = ctx.createConvolver();
-  convolver.buffer = createConcertHallIR(ctx, 2.3);
+  convolver.buffer = createConcertHallIR(ctx, 2.1);
 
   const wet = ctx.createGain();
-  wet.gain.setValueAtTime(0.42, ctx.currentTime);
+  wet.gain.setValueAtTime(0.38, ctx.currentTime);
   wet.connect(convolver);
   convolver.connect(compressor);
 
@@ -138,7 +135,10 @@ function createStereoPanner(
 ): StereoPannerNode | GainNode {
   if (typeof ctx.createStereoPanner === "function") {
     const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, pan)), ctx.currentTime);
+    panner.pan.setValueAtTime(
+      Math.max(-0.9, Math.min(0.9, pan)),
+      ctx.currentTime,
+    );
     return panner;
   }
   return ctx.createGain();
@@ -146,21 +146,23 @@ function createStereoPanner(
 
 export interface RollingTensionController {
   escalate: (stepIndex: number, totalDigits: number) => void;
+  finalSuspense: () => void;
   stop: () => void;
 }
 
 /**
- * Starts a continuous theatrical suspense audio bed during rolling reveal:
- * - Deep sub-bass cinema tension drone
- * - Warm rising synth riser that opens its filter as digits lock
- * - Subtle precision mechanical drum whirr
- * - Accelerating dramatic heartbeat / timpani pulse
+ * High-adrenaline rolling tension engine:
+ * - Alternating L/R Snare Drum Roll Crescendo (tightens & swells to blazing climax)
+ * - Fast Wheel-of-Fortune Mechanical Peg Ticks (decelerates dramatically in finalSuspense)
+ * - Driving Stadium Kick/Tom Pulse (accelerates as digits lock)
+ * - Aggressive Pitch Riser + Dramatic Silence Cut right before final reveal BOOM!
  */
 export function startRollingTensionSound(
   tier?: number | null,
 ): RollingTensionController {
   const noop: RollingTensionController = {
     escalate: () => {},
+    finalSuspense: () => {},
     stop: () => {},
   };
 
@@ -173,189 +175,290 @@ export function startRollingTensionSound(
 
     const bedMaster = ctx.createGain();
     bedMaster.gain.setValueAtTime(0.0001, now);
-    bedMaster.gain.linearRampToValueAtTime(isGrand ? 0.42 : 0.32, now + 0.35);
+    bedMaster.gain.linearRampToValueAtTime(isGrand ? 0.65 : 0.56, now + 0.18);
     bedMaster.connect(bus.dry);
 
     const bedWet = ctx.createGain();
-    bedWet.gain.setValueAtTime(0.35, now);
+    bedWet.gain.setValueAtTime(0.32, now);
     bedMaster.connect(bedWet);
     bedWet.connect(bus.wet);
 
-    // 1. Sub-bass tension drone (A1 = 55Hz + slightly detuned 55.4Hz)
-    const subA = ctx.createOscillator();
-    const subB = ctx.createOscillator();
-    subA.type = "sine";
-    subB.type = "triangle";
-    subA.frequency.setValueAtTime(isGrand ? 49 : 55, now);
-    subB.frequency.setValueAtTime(isGrand ? 49.4 : 55.4, now);
-
-    const subFilter = ctx.createBiquadFilter();
-    subFilter.type = "lowpass";
-    subFilter.frequency.setValueAtTime(140, now);
-
-    const subGain = ctx.createGain();
-    subGain.gain.setValueAtTime(0.38, now);
-
-    subA.connect(subFilter);
-    subB.connect(subFilter);
-    subFilter.connect(subGain);
-    subGain.connect(bedMaster);
-
-    // 2. Rising harmonic tension pad (detuned sawtooth pair through sweeping lowpass)
+    // Subtle rising synth tension pad underneath the drums
     const padA = ctx.createOscillator();
     const padB = ctx.createOscillator();
     padA.type = "sawtooth";
     padB.type = "sawtooth";
     const basePadFreq = isGrand ? 98 : 110;
     padA.frequency.setValueAtTime(basePadFreq, now);
-    padB.frequency.setValueAtTime(basePadFreq * 1.006, now);
+    padB.frequency.setValueAtTime(basePadFreq * 1.007, now);
 
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = "lowpass";
-    padFilter.frequency.setValueAtTime(240, now);
-    padFilter.Q.setValueAtTime(3.2, now);
+    padFilter.frequency.setValueAtTime(320, now);
+    padFilter.Q.setValueAtTime(3.6, now);
 
     const padGain = ctx.createGain();
-    padGain.gain.setValueAtTime(0.16, now);
+    padGain.gain.setValueAtTime(0.12, now);
 
     padA.connect(padFilter);
     padB.connect(padFilter);
     padFilter.connect(padGain);
     padGain.connect(bedMaster);
 
-    // 3. Subtle mechanical precision reel whirr (modulated bandpass noise)
-    const whirrSource = ctx.createBufferSource();
-    whirrSource.buffer = getNoiseBuffer(ctx);
-    whirrSource.loop = true;
-
-    const whirrFilter = ctx.createBiquadFilter();
-    whirrFilter.type = "bandpass";
-    whirrFilter.frequency.setValueAtTime(1450, now);
-    whirrFilter.Q.setValueAtTime(2.6, now);
-
-    const whirrGain = ctx.createGain();
-    whirrGain.gain.setValueAtTime(0.08, now);
-
-    const whirrLfo = ctx.createOscillator();
-    whirrLfo.type = "sine";
-    whirrLfo.frequency.setValueAtTime(14, now);
-    const whirrLfoGain = ctx.createGain();
-    whirrLfoGain.gain.setValueAtTime(0.04, now);
-    whirrLfo.connect(whirrLfoGain);
-    whirrLfoGain.connect(whirrGain.gain);
-
-    whirrSource.connect(whirrFilter);
-    whirrFilter.connect(whirrGain);
-    whirrGain.connect(bedMaster);
-
-    subA.start(now);
-    subB.start(now);
     padA.start(now);
     padB.start(now);
-    whirrSource.start(now);
-    whirrLfo.start(now);
 
-    // 4. Accelerating dramatic heartbeat / muffled timpani pulse
     let stopped = false;
-    let pulseIntervalMs = isGrand ? 640 : 700;
-    let pulseIntensity = 0.24;
-    let pulseTimer: number | undefined;
+    let inFinalSuspense = false;
+    let snareIntervalMs = 112;
+    let snareVolume = 0.22;
+    let snareHand = 1;
+    let snareCount = 0;
 
-    const triggerHeartbeat = () => {
+    let tickIntervalMs = 70;
+    let kickIntervalMs = isGrand ? 430 : 460;
+    let kickVolume = 0.34;
+
+    let snareTimer: number | undefined;
+    let tickTimer: number | undefined;
+    let kickTimer: number | undefined;
+    let silenceTimer: number | undefined;
+    const activeExtraNodes: AudioScheduledSourceNode[] = [];
+
+    // 1. Live Snare Drum Roll loop (alternating L/R sticks + snare wire crack)
+    const triggerSnare = () => {
+      if (stopped) return;
+      const t = ctx.currentTime;
+      snareHand *= -1;
+      snareCount += 1;
+
+      const accent = snareCount % 4 === 0 ? 1.25 : 0.88 + Math.random() * 0.18;
+      const vol = snareVolume * accent;
+
+      const panner = createStereoPanner(ctx, snareHand * 0.22);
+      panner.connect(bedMaster);
+
+      // Snare wire burst
+      const wireSrc = ctx.createBufferSource();
+      wireSrc.buffer = getNoiseBuffer(ctx);
+      const wireFilter = ctx.createBiquadFilter();
+      wireFilter.type = "bandpass";
+      wireFilter.frequency.setValueAtTime(2400 + Math.random() * 600, t);
+      wireFilter.Q.setValueAtTime(1.1, t);
+
+      const wireGain = ctx.createGain();
+      wireGain.gain.setValueAtTime(0.0001, t);
+      wireGain.gain.linearRampToValueAtTime(vol, t + 0.003);
+      wireGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.068);
+
+      wireSrc.connect(wireFilter);
+      wireFilter.connect(wireGain);
+      wireGain.connect(panner);
+      wireSrc.start(t, Math.random() * 1.2, 0.08);
+
+      // Snare drum shell body
+      const bodyOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = "triangle";
+      bodyOsc.frequency.setValueAtTime(195 + Math.random() * 16, t);
+      bodyOsc.frequency.exponentialRampToValueAtTime(118, t + 0.045);
+
+      bodyGain.gain.setValueAtTime(vol * 0.55, t);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.055);
+
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(panner);
+      bodyOsc.start(t);
+      bodyOsc.stop(t + 0.065);
+
+      // Gently build crescendo even within a step
+      if (inFinalSuspense) {
+        snareIntervalMs = Math.max(38, snareIntervalMs * 0.95);
+        snareVolume = Math.min(0.62, snareVolume * 1.045);
+      }
+
+      snareTimer = window.setTimeout(triggerSnare, snareIntervalMs);
+    };
+
+    // 2. Wheel-of-Fortune Mechanical Peg Ticks (fast -> slows down dramatically in finalSuspense!)
+    const triggerWheelTick = () => {
       if (stopped) return;
       const t = ctx.currentTime;
 
-      // Double-thump heartbeat (lub-dub)
-      const hitOffsets = [0, 0.14];
-      hitOffsets.forEach((offset, idx) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = "sine";
-        const startHz = idx === 0 ? 96 : 78;
-        const endHz = idx === 0 ? 38 : 34;
-        osc.frequency.setValueAtTime(startHz, t + offset);
-        osc.frequency.exponentialRampToValueAtTime(endHz, t + offset + 0.14);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      // Bright crisp wooden/steel peg snap
+      const pitch = inFinalSuspense ? 1580 : 1280 + Math.random() * 140;
+      osc.frequency.setValueAtTime(pitch, t);
+      osc.frequency.exponentialRampToValueAtTime(420, t + 0.022);
 
-        const amp = pulseIntensity * (idx === 0 ? 1 : 0.65);
-        g.gain.setValueAtTime(0.0001, t + offset);
-        g.gain.linearRampToValueAtTime(amp, t + offset + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.19);
+      const amp = inFinalSuspense ? 0.3 : 0.16;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(amp, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.028);
 
-        osc.connect(g);
-        g.connect(bedMaster);
-        osc.start(t + offset);
-        osc.stop(t + offset + 0.22);
-      });
+      osc.connect(g);
+      g.connect(bedMaster);
+      osc.start(t);
+      osc.stop(t + 0.032);
 
-      pulseTimer = window.setTimeout(triggerHeartbeat, pulseIntervalMs);
+      if (inFinalSuspense) {
+        // Dramatic deceleration: tik-tik... tik... tik......
+        tickIntervalMs = Math.min(265, Math.round(tickIntervalMs * 1.24));
+      }
+
+      tickTimer = window.setTimeout(triggerWheelTick, tickIntervalMs);
     };
 
-    pulseTimer = window.setTimeout(triggerHeartbeat, 180);
+    // 3. Driving Stadium Kick/Tom Pulse
+    const triggerKick = () => {
+      if (stopped) return;
+      const t = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(115, t);
+      osc.frequency.exponentialRampToValueAtTime(38, t + 0.13);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(kickVolume, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.18);
+
+      osc.connect(g);
+      g.connect(bedMaster);
+      osc.start(t);
+      osc.stop(t + 0.2);
+
+      kickTimer = window.setTimeout(triggerKick, kickIntervalMs);
+    };
+
+    snareTimer = window.setTimeout(triggerSnare, 40);
+    tickTimer = window.setTimeout(triggerWheelTick, 30);
+    kickTimer = window.setTimeout(triggerKick, 80);
 
     const escalate = (stepIndex: number, totalDigits: number) => {
       if (stopped) return;
       const ratio =
-        totalDigits > 1
-          ? Math.min(1, (stepIndex + 1) / totalDigits)
-          : 1;
+        totalDigits > 1 ? Math.min(1, (stepIndex + 1) / totalDigits) : 1;
       const t = ctx.currentTime;
 
-      // Rise pitch slightly & sweep filter open for cinematic suspense climb
-      const pitchMult = 1 + ratio * 0.26;
-      padA.frequency.exponentialRampToValueAtTime(basePadFreq * pitchMult, t + 0.4);
+      // Tighten snare drumroll & raise volume
+      snareIntervalMs = Math.max(54, Math.round(112 - ratio * 56));
+      snareVolume = 0.22 + ratio * 0.22;
+
+      // Speed up wheel ticks slightly on middle digits
+      if (!inFinalSuspense) {
+        tickIntervalMs = Math.max(52, Math.round(70 - ratio * 16));
+      }
+
+      // Accelerate stadium kick pulse (430ms -> 215ms double-time!)
+      kickIntervalMs = Math.max(210, Math.round((isGrand ? 430 : 460) - ratio * 230));
+      kickVolume = 0.34 + ratio * 0.2;
+
+      // Lift pad pitch & filter brightness
+      const pitchMult = 1 + ratio * 0.38;
+      padA.frequency.exponentialRampToValueAtTime(basePadFreq * pitchMult, t + 0.3);
       padB.frequency.exponentialRampToValueAtTime(
         basePadFreq * pitchMult * 1.008,
-        t + 0.4,
+        t + 0.3,
       );
       padFilter.frequency.exponentialRampToValueAtTime(
-        260 + ratio * 1150,
-        t + 0.45,
-      );
-      padGain.gain.linearRampToValueAtTime(0.16 + ratio * 0.18, t + 0.4);
-      whirrFilter.frequency.exponentialRampToValueAtTime(
-        1450 + ratio * 1400,
+        340 + ratio * 1800,
         t + 0.35,
       );
-      whirrLfo.frequency.linearRampToValueAtTime(14 + ratio * 14, t + 0.35);
+      padGain.gain.linearRampToValueAtTime(0.14 + ratio * 0.18, t + 0.3);
+    };
 
-      // Accelerate heartbeat pulse toward climax
-      pulseIntervalMs = Math.max(290, Math.round((isGrand ? 640 : 700) - ratio * 340));
-      pulseIntensity = 0.24 + ratio * 0.26;
+    const finalSuspense = () => {
+      if (stopped || inFinalSuspense) return;
+      inFinalSuspense = true;
+      tickIntervalMs = 82;
+
+      const t = ctx.currentTime;
+
+      // Aggressive Cinema Pitch Riser (1.15s jet-engine adrenaline sweep!)
+      const riserOsc1 = ctx.createOscillator();
+      const riserOsc2 = ctx.createOscillator();
+      riserOsc1.type = "sawtooth";
+      riserOsc2.type = "triangle";
+      riserOsc1.frequency.setValueAtTime(165, t);
+      riserOsc1.frequency.exponentialRampToValueAtTime(880, t + 1.15);
+      riserOsc2.frequency.setValueAtTime(247, t);
+      riserOsc2.frequency.exponentialRampToValueAtTime(1318, t + 1.15);
+
+      const riserFilter = ctx.createBiquadFilter();
+      riserFilter.type = "bandpass";
+      riserFilter.Q.setValueAtTime(2.4, t);
+      riserFilter.frequency.setValueAtTime(380, t);
+      riserFilter.frequency.exponentialRampToValueAtTime(4600, t + 1.15);
+
+      const riserGain = ctx.createGain();
+      riserGain.gain.setValueAtTime(0.0001, t);
+      riserGain.gain.linearRampToValueAtTime(0.36, t + 1.08);
+      riserGain.gain.exponentialRampToValueAtTime(0.0008, t + 1.18);
+
+      riserOsc1.connect(riserFilter);
+      riserOsc2.connect(riserFilter);
+      riserFilter.connect(riserGain);
+      riserGain.connect(bedMaster);
+
+      riserOsc1.start(t);
+      riserOsc2.start(t);
+      riserOsc1.stop(t + 1.2);
+      riserOsc2.stop(t + 1.2);
+      activeExtraNodes.push(riserOsc1, riserOsc2);
+
+      // Dramatic Silence Breath: cut tension bed cleanly 180ms before the final lock!
+      silenceTimer = window.setTimeout(() => {
+        if (stopped) return;
+        if (snareTimer !== undefined) window.clearTimeout(snareTimer);
+        if (kickTimer !== undefined) window.clearTimeout(kickTimer);
+        const cutT = ctx.currentTime;
+        padGain.gain.cancelScheduledValues(cutT);
+        padGain.gain.setValueAtTime(Math.max(0.0001, padGain.gain.value), cutT);
+        padGain.gain.exponentialRampToValueAtTime(0.0001, cutT + 0.06);
+      }, 1180);
     };
 
     const stop = () => {
       if (stopped) return;
       stopped = true;
-      if (pulseTimer !== undefined) {
-        window.clearTimeout(pulseTimer);
-      }
+      if (snareTimer !== undefined) window.clearTimeout(snareTimer);
+      if (tickTimer !== undefined) window.clearTimeout(tickTimer);
+      if (kickTimer !== undefined) window.clearTimeout(kickTimer);
+      if (silenceTimer !== undefined) window.clearTimeout(silenceTimer);
+
       const t = ctx.currentTime;
       try {
         bedMaster.gain.cancelScheduledValues(t);
         bedMaster.gain.setValueAtTime(Math.max(0.0001, bedMaster.gain.value), t);
-        bedMaster.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        bedMaster.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
 
-        const stopAt = t + 0.25;
-        subA.stop(stopAt);
-        subB.stop(stopAt);
+        const stopAt = t + 0.1;
         padA.stop(stopAt);
         padB.stop(stopAt);
-        whirrSource.stop(stopAt);
-        whirrLfo.stop(stopAt);
+        activeExtraNodes.forEach((n) => {
+          try {
+            n.stop(stopAt);
+          } catch {
+            // Ignore already stopped
+          }
+        });
       } catch {
         // Ignore already-stopped nodes
       }
     };
 
-    return { escalate, stop };
+    return { escalate, finalSuspense, stop };
   } catch {
     return noop;
   }
 }
 
 /**
- * Heavy Precision Vault-Lock + Ascending Heroic Bell Chime when a digit locks.
- * Passing `digitIndex` and `totalDigits` makes each digit climb musically in pitch!
+ * Heavy Precision Vault-Lock Slam + Ascending Heroic Bell Chime when a digit locks.
  */
 export function playReelTickSound(
   digitIndex = 0,
@@ -371,43 +474,47 @@ export function playReelTickSound(
     const isFinal = totalDigits > 0 && digitIndex >= totalDigits - 1;
     const isGrand = tier === 1 || tier === 2;
 
-    // Ascending Heroic Pentatonic/Major scale (C5, D5, E5, G5, A5, B5, C6)
+    // Ascending Heroic Major scale (C5, D5, E5, G5, A5, B5, C6)
     const scaleHz = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5];
     const chimeHz = scaleHz[Math.min(digitIndex, scaleHz.length - 1)] ?? 523.25;
 
-    // 1. Heavy mechanical vault thump (physical weight)
+    // 1. Heavy punchy vault slam (sub-bass impact)
     const thumpOsc = ctx.createOscillator();
     const thumpGain = ctx.createGain();
     thumpOsc.type = "sine";
-    thumpOsc.frequency.setValueAtTime(isFinal ? 195 : 160, now);
-    thumpOsc.frequency.exponentialRampToValueAtTime(isFinal ? 36 : 46, now + 0.15);
+    thumpOsc.frequency.setValueAtTime(isFinal ? 220 : 175, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(isFinal ? 32 : 44, now + 0.16);
 
-    thumpGain.gain.setValueAtTime(isFinal ? 0.58 : 0.42, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + (isFinal ? 0.24 : 0.16));
+    thumpGain.gain.setValueAtTime(isFinal ? 0.78 : 0.52, now);
+    thumpGain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + (isFinal ? 0.3 : 0.18),
+    );
 
     thumpOsc.connect(thumpGain);
     thumpGain.connect(bus.dry);
+    if (isFinal) thumpGain.connect(bus.wet);
     thumpOsc.start(now);
-    thumpOsc.stop(now + 0.26);
+    thumpOsc.stop(now + 0.32);
 
-    // 2. Crisp metallic latch transient click
+    // 2. Sharp metallic steel-latch snap
     const clickSrc = ctx.createBufferSource();
     clickSrc.buffer = getNoiseBuffer(ctx);
     const clickFilter = ctx.createBiquadFilter();
     clickFilter.type = "highpass";
-    clickFilter.frequency.setValueAtTime(2200, now);
+    clickFilter.frequency.setValueAtTime(2000, now);
 
     const clickGain = ctx.createGain();
-    clickGain.gain.setValueAtTime(0.32, now);
-    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    clickGain.gain.setValueAtTime(isFinal ? 0.48 : 0.36, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
 
     clickSrc.connect(clickFilter);
     clickFilter.connect(clickGain);
     clickGain.connect(bus.dry);
     clickSrc.start(now);
-    clickSrc.stop(now + 0.04);
+    clickSrc.stop(now + 0.05);
 
-    // 3. Ascending resonant crystal/brass chime (stereo pan drifts slightly left -> right with digits)
+    // 3. Ascending resonant brassy bell chime
     const panPos =
       totalDigits > 1 ? -0.45 + (digitIndex / (totalDigits - 1)) * 0.9 : 0;
     const panner = createStereoPanner(ctx, panPos);
@@ -423,15 +530,15 @@ export function playReelTickSound(
 
     const chimeGain = ctx.createGain();
     const overtoneGain = ctx.createGain();
-    const decay = isFinal ? 0.72 : 0.42;
+    const decay = isFinal ? 0.75 : 0.44;
 
     chimeGain.gain.setValueAtTime(0.001, now);
-    chimeGain.gain.linearRampToValueAtTime(isGrand ? 0.28 : 0.22, now + 0.006);
+    chimeGain.gain.linearRampToValueAtTime(isGrand ? 0.32 : 0.25, now + 0.005);
     chimeGain.gain.exponentialRampToValueAtTime(0.0008, now + decay);
 
     overtoneGain.gain.setValueAtTime(0.001, now);
-    overtoneGain.gain.linearRampToValueAtTime(0.11, now + 0.005);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.0008, now + decay * 0.65);
+    overtoneGain.gain.linearRampToValueAtTime(0.14, now + 0.004);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0008, now + decay * 0.6);
 
     chimeOsc.connect(chimeGain);
     overtoneOsc.connect(overtoneGain);
@@ -448,11 +555,10 @@ export function playReelTickSound(
 }
 
 /**
- * Cinema-grade Orchestral Victory Fanfare for winner reveal:
- * - Sub-bass cinema impact boom + timpani hit
- * - Stereo-widened warm brass ensemble with resonant brass envelope & vibrato
- * - Shimmering harp / celesta arpeggio glissando across stereo field
- * - Stereo crash cymbal wash + subtle arena applause swell (Tier 1-2)
+ * High-Energy Arena Victory Fanfare ("DA-DA-DAAAA!!"):
+ * - Massive Sub-Bass Cannon Drop + Timpani Slam + Stereo Crash Cymbal
+ * - Punchy Staccato Brass Stabs into Wide Full-Orchestra Victory Chord
+ * - Shimmering Stereo Harp Glissando + Energetic Crowd Cheer & Applause Swell
  */
 export function playOrchestralFanfare(
   onEnded?: () => void,
@@ -465,43 +571,43 @@ export function playOrchestralFanfare(
     const now = ctx.currentTime;
     const isGrand = tier === 1 || tier === 2 || tier == null;
 
-    // 1. Cinema Impact Sub-Drop (88Hz -> 30Hz)
+    // 1. Massive Sub-Bass Cannon Drop (108Hz -> 28Hz)
     const impactOsc = ctx.createOscillator();
     const impactGain = ctx.createGain();
     impactOsc.type = "sine";
-    impactOsc.frequency.setValueAtTime(92, now);
-    impactOsc.frequency.exponentialRampToValueAtTime(30, now + 0.65);
+    impactOsc.frequency.setValueAtTime(108, now);
+    impactOsc.frequency.exponentialRampToValueAtTime(28, now + 0.75);
 
-    impactGain.gain.setValueAtTime(0.75, now);
-    impactGain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    impactGain.gain.setValueAtTime(0.92, now);
+    impactGain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
 
     impactOsc.connect(impactGain);
     impactGain.connect(bus.dry);
     impactGain.connect(bus.wet);
     impactOsc.start(now);
-    impactOsc.stop(now + 1.0);
+    impactOsc.stop(now + 1.1);
 
-    // 2. Stereo Crash Cymbal Swell
+    // 2. Bright Stereo Crash Cymbal Explosion
     const crashSrc = ctx.createBufferSource();
     crashSrc.buffer = getNoiseBuffer(ctx);
     const crashFilter = ctx.createBiquadFilter();
     crashFilter.type = "highpass";
-    crashFilter.frequency.setValueAtTime(3400, now);
+    crashFilter.frequency.setValueAtTime(3000, now);
 
     const crashGain = ctx.createGain();
     crashGain.gain.setValueAtTime(0.001, now);
-    crashGain.gain.linearRampToValueAtTime(0.28, now + 0.025);
-    crashGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.1);
+    crashGain.gain.linearRampToValueAtTime(0.36, now + 0.015);
+    crashGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.3);
 
     crashSrc.connect(crashFilter);
     crashFilter.connect(crashGain);
     crashGain.connect(bus.dry);
     crashGain.connect(bus.wet);
     crashSrc.start(now);
-    crashSrc.stop(now + 2.2);
+    crashSrc.stop(now + 2.4);
 
-    // Helper: Warm Stereo Brass Voice
-    const playBrassNote = (
+    // Helper: Punchy Stadium Brass Horn Section
+    const playBrassVoice = (
       freq: number,
       startOffset: number,
       duration: number,
@@ -519,36 +625,38 @@ export function playOrchestralFanfare(
       osc3.type = "triangle";
 
       osc1.frequency.setValueAtTime(freq, start);
-      osc2.frequency.setValueAtTime(freq * 1.0045, start); // warm chorus detune
-      osc3.frequency.setValueAtTime(freq * 0.5, start); // subtle sub body
+      osc2.frequency.setValueAtTime(freq * 1.0055, start);
+      osc3.frequency.setValueAtTime(freq * 0.5, start);
 
-      // Subtle expressive vibrato after attack
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
-      lfo.frequency.setValueAtTime(5.4, start);
+      lfo.frequency.setValueAtTime(5.8, start);
       lfoGain.gain.setValueAtTime(0.001, start);
-      lfoGain.gain.linearRampToValueAtTime(freq * 0.006, start + 0.35);
+      lfoGain.gain.linearRampToValueAtTime(freq * 0.0065, start + 0.3);
       lfo.connect(lfoGain);
       lfoGain.connect(osc1.frequency);
 
-      // Brass filter envelope: blooms bright on attack, settles warm
+      // Punchy brass horn bite on attack
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
-      filter.Q.setValueAtTime(1.8, start);
-      filter.frequency.setValueAtTime(420, start);
+      filter.Q.setValueAtTime(2.2, start);
+      filter.frequency.setValueAtTime(550, start);
       filter.frequency.exponentialRampToValueAtTime(
-        Math.min(4800, freq * 5.2),
-        start + 0.09,
+        Math.min(5400, freq * 5.8),
+        start + 0.06,
       );
       filter.frequency.exponentialRampToValueAtTime(
-        Math.min(2600, freq * 3.0),
-        stop - 0.1,
+        Math.min(2800, freq * 3.1),
+        stop - 0.08,
       );
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(volume, start + 0.045);
-      env.gain.setValueAtTime(volume * 0.88, start + Math.max(0.08, duration * 0.65));
+      env.gain.linearRampToValueAtTime(volume, start + 0.025);
+      env.gain.setValueAtTime(
+        volume * 0.9,
+        start + Math.max(0.06, duration * 0.68),
+      );
       env.gain.exponentialRampToValueAtTime(0.0008, stop);
 
       const panner = createStereoPanner(ctx, pan);
@@ -572,24 +680,41 @@ export function playOrchestralFanfare(
       lfo.stop(stop + 0.04);
     };
 
-    // 3. Regal Fanfare Pickup (G4 -> C5 -> E5 -> G5)
-    playBrassNote(392.0, 0.0, 0.24, 0.2, -0.35); // G4
-    playBrassNote(523.25, 0.16, 0.24, 0.22, 0.35); // C5
-    playBrassNote(659.25, 0.32, 0.26, 0.23, -0.25); // E5
+    // 3. Punchy Triplet Staccato Brass Stabs: "DA - DA - DA - DAAAA!!"
+    playBrassVoice(392.0, 0.0, 0.14, 0.26, -0.4); // G4
+    playBrassVoice(523.25, 0.0, 0.14, 0.24, 0.4); // C5
+    playBrassVoice(523.25, 0.15, 0.14, 0.26, -0.3); // C5
+    playBrassVoice(659.25, 0.15, 0.14, 0.24, 0.3); // E5
+    playBrassVoice(659.25, 0.3, 0.16, 0.27, -0.25); // E5
+    playBrassVoice(783.99, 0.3, 0.16, 0.25, 0.25); // G5
 
-    // 4. Grand Victory Sustained Chord (C Major 9th) at t = 0.52s
-    const chordStart = 0.5;
-    const chordLen = isGrand ? 3.2 : 2.5;
-    playBrassNote(130.81, chordStart, chordLen, 0.24, 0.0); // C3 bass brass
-    playBrassNote(196.0, chordStart, chordLen, 0.2, -0.45); // G3
-    playBrassNote(261.63, chordStart, chordLen, 0.22, 0.45); // C4
-    playBrassNote(329.63, chordStart, chordLen, 0.2, -0.3); // E4
-    playBrassNote(392.0, chordStart, chordLen, 0.2, 0.3); // G4
-    playBrassNote(523.25, chordStart, chordLen, 0.22, -0.15); // C5
-    playBrassNote(587.33, chordStart + 0.04, chordLen - 0.1, 0.14, 0.25); // D5 (lush 9th)
+    // 4. Massive Victory Sustained Chord (C Major 9th) + Second Timpani Hit at t = 0.46s
+    const chordStart = 0.46;
+    const chordLen = isGrand ? 3.3 : 2.6;
+
+    const timp2 = ctx.createOscillator();
+    const timp2Gain = ctx.createGain();
+    timp2.type = "sine";
+    timp2.frequency.setValueAtTime(130, now + chordStart);
+    timp2.frequency.exponentialRampToValueAtTime(42, now + chordStart + 0.35);
+    timp2Gain.gain.setValueAtTime(0.65, now + chordStart);
+    timp2Gain.gain.exponentialRampToValueAtTime(0.001, now + chordStart + 0.55);
+    timp2.connect(timp2Gain);
+    timp2Gain.connect(bus.dry);
+    timp2Gain.connect(bus.wet);
+    timp2.start(now + chordStart);
+    timp2.stop(now + chordStart + 0.6);
+
+    playBrassVoice(130.81, chordStart, chordLen, 0.28, 0.0); // C3 bass brass
+    playBrassVoice(196.0, chordStart, chordLen, 0.22, -0.5); // G3
+    playBrassVoice(261.63, chordStart, chordLen, 0.24, 0.5); // C4
+    playBrassVoice(329.63, chordStart, chordLen, 0.22, -0.35); // E4
+    playBrassVoice(392.0, chordStart, chordLen, 0.22, 0.35); // G4
+    playBrassVoice(523.25, chordStart, chordLen, 0.25, -0.15); // C5
+    playBrassVoice(587.33, chordStart + 0.03, chordLen - 0.08, 0.16, 0.25); // D5 (9th)
+    playBrassVoice(783.99, chordStart + 0.06, chordLen - 0.12, 0.18, 0.0); // G5
     if (isGrand) {
-      playBrassNote(783.99, chordStart + 0.08, chordLen - 0.15, 0.16, 0.0); // G5
-      playBrassNote(1046.5, chordStart + 0.14, chordLen - 0.2, 0.14, 0.0); // C6 triumph peak
+      playBrassVoice(1046.5, chordStart + 0.1, chordLen - 0.18, 0.16, 0.0); // C6 triumph peak
     }
 
     // 5. Shimmering Harp / Celesta Arpeggio Glissando sweeping L -> R
@@ -597,15 +722,15 @@ export function playOrchestralFanfare(
       523.25, 659.25, 783.99, 987.77, 1046.5, 1174.66, 1318.51, 1567.98, 2093.0,
     ];
     arpNotes.forEach((freq, idx) => {
-      const t = now + 0.52 + idx * 0.065;
+      const t = now + 0.48 + idx * 0.055;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq, t);
 
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.14, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0006, t + 1.15);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + 1.2);
 
       const panner = createStereoPanner(
         ctx,
@@ -617,33 +742,32 @@ export function playOrchestralFanfare(
       panner.connect(bus.wet);
 
       osc.start(t);
-      osc.stop(t + 1.2);
+      osc.stop(t + 1.25);
     });
 
-    // 6. Warm Arena Applause Swell for Grand Prizes (Tier 1-2)
-    if (isGrand) {
-      const applauseSrc = ctx.createBufferSource();
-      applauseSrc.buffer = getNoiseBuffer(ctx);
-      applauseSrc.loop = true;
+    // 6. Energetic Arena Crowd Applause & Cheer Swell (all tiers, louder on Tier 1-2)
+    const applauseSrc = ctx.createBufferSource();
+    applauseSrc.buffer = getNoiseBuffer(ctx);
+    applauseSrc.loop = true;
 
-      const bp1 = ctx.createBiquadFilter();
-      bp1.type = "bandpass";
-      bp1.frequency.setValueAtTime(1150, now + 0.45);
-      bp1.Q.setValueAtTime(0.85, now + 0.45);
+    const bp1 = ctx.createBiquadFilter();
+    bp1.type = "bandpass";
+    bp1.frequency.setValueAtTime(1250, now + 0.35);
+    bp1.Q.setValueAtTime(0.75, now + 0.35);
 
-      const appGain = ctx.createGain();
-      appGain.gain.setValueAtTime(0.0001, now + 0.45);
-      appGain.gain.linearRampToValueAtTime(0.18, now + 1.35);
-      appGain.gain.setValueAtTime(0.16, now + 2.5);
-      appGain.gain.exponentialRampToValueAtTime(0.0008, now + 4.0);
+    const appGain = ctx.createGain();
+    const peakApplause = isGrand ? 0.26 : 0.16;
+    appGain.gain.setValueAtTime(0.0001, now + 0.35);
+    appGain.gain.linearRampToValueAtTime(peakApplause, now + 1.05);
+    appGain.gain.setValueAtTime(peakApplause * 0.88, now + 2.5);
+    appGain.gain.exponentialRampToValueAtTime(0.0008, now + 4.1);
 
-      applauseSrc.connect(bp1);
-      bp1.connect(appGain);
-      appGain.connect(bus.wet);
+    applauseSrc.connect(bp1);
+    bp1.connect(appGain);
+    appGain.connect(bus.wet);
 
-      applauseSrc.start(now + 0.45);
-      applauseSrc.stop(now + 4.1);
-    }
+    applauseSrc.start(now + 0.35);
+    applauseSrc.stop(now + 4.2);
 
     if (onEnded) {
       window.setTimeout(onEnded, isGrand ? 3900 : 3000);
@@ -656,7 +780,6 @@ export function playOrchestralFanfare(
 /**
  * Stereo-panned arena firework burst:
  * - Deep mortar boom + explosive crack + cascading sparkling crackle pops
- * - Pass `pan` (-0.85 left to +0.85 right) to match the visual burst X coordinate!
  */
 export function playFireworkBurstSound(pan = 0): void {
   try {
@@ -673,10 +796,10 @@ export function playFireworkBurstSound(pan = 0): void {
     const boomOsc = ctx.createOscillator();
     const boomGain = ctx.createGain();
     boomOsc.type = "sine";
-    boomOsc.frequency.setValueAtTime(135 + Math.random() * 25, now);
+    boomOsc.frequency.setValueAtTime(140 + Math.random() * 25, now);
     boomOsc.frequency.exponentialRampToValueAtTime(28, now + 0.36);
 
-    boomGain.gain.setValueAtTime(0.46, now);
+    boomGain.gain.setValueAtTime(0.52, now);
     boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
 
     boomOsc.connect(boomGain);
@@ -684,16 +807,16 @@ export function playFireworkBurstSound(pan = 0): void {
     boomOsc.start(now);
     boomOsc.stop(now + 0.48);
 
-    // 2. Explosive Burst Crack (bandpass noise)
+    // 2. Explosive Burst Crack
     const burstSrc = ctx.createBufferSource();
     burstSrc.buffer = getNoiseBuffer(ctx);
     const burstFilter = ctx.createBiquadFilter();
     burstFilter.type = "bandpass";
-    burstFilter.frequency.setValueAtTime(950 + Math.random() * 600, now);
+    burstFilter.frequency.setValueAtTime(980 + Math.random() * 620, now);
     burstFilter.Q.setValueAtTime(0.7, now);
 
     const burstGain = ctx.createGain();
-    burstGain.gain.setValueAtTime(0.42, now);
+    burstGain.gain.setValueAtTime(0.46, now);
     burstGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
 
     burstSrc.connect(burstFilter);
@@ -702,7 +825,7 @@ export function playFireworkBurstSound(pan = 0): void {
     burstSrc.start(now);
     burstSrc.stop(now + 0.35);
 
-    // 3. Multi-tap Sparkling Crackle Tails (staggered micro-pops)
+    // 3. Multi-tap Sparkling Crackle Tails
     const crackleCount = 6 + Math.floor(Math.random() * 4);
     for (let i = 0; i < crackleCount; i++) {
       const offset = 0.14 + Math.random() * 0.55;
@@ -711,11 +834,17 @@ export function playFireworkBurstSound(pan = 0): void {
 
       const popFilter = ctx.createBiquadFilter();
       popFilter.type = "highpass";
-      popFilter.frequency.setValueAtTime(3200 + Math.random() * 2600, now + offset);
+      popFilter.frequency.setValueAtTime(
+        3200 + Math.random() * 2600,
+        now + offset,
+      );
 
       const popGain = ctx.createGain();
       popGain.gain.setValueAtTime(0.0001, now + offset);
-      popGain.gain.linearRampToValueAtTime(0.12 + Math.random() * 0.08, now + offset + 0.004);
+      popGain.gain.linearRampToValueAtTime(
+        0.14 + Math.random() * 0.08,
+        now + offset + 0.004,
+      );
       popGain.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.045);
 
       const popPanner = createStereoPanner(

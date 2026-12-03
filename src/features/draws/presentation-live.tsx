@@ -454,6 +454,12 @@ export function PresentationLive({
     ],
   );
 
+  const handleFinalSuspense = useCallback(() => {
+    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+      tensionRef.current?.finalSuspense();
+    }
+  }, [soundMuted, animationConfig?.soundEnabled]);
+
   const handleComplete = useCallback(() => {
     tensionRef.current?.stop();
     tensionRef.current = null;
@@ -730,6 +736,7 @@ export function PresentationLive({
                     number={displayedWinner.number}
                     onComplete={handleComplete}
                     onDigitStop={handleDigitStop}
+                    onFinalSuspense={handleFinalSuspense}
                     tier={displayedWinner.prizeTier}
                   />
                 </div>

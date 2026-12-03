@@ -8,36 +8,36 @@ describe("rolling reveal", () => {
     expect(getReelStopIndex("9")).toBe(59);
   });
 
-  it("stops presentation reels sequentially from left to right at ~2.5s per digit (~10s for 4 digits)", () => {
-    // Default pace: ~2.4s per digit
+  it("stops presentation reels left-to-right with non-linear dramatic escalation", () => {
+    // Default pace: fast opening digits, long suspenseful final digit (~9.6s for 4 digits)
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([2400, 4800, 7200, 9600]);
+    ).toEqual([1300, 3100, 5600, 9600]);
     expect(
       [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([2400, 4800, 7200, 9600, 12000]);
+    ).toEqual([1300, 3100, 5600, 9600, 14200]);
   });
 
   it("makes smaller tier numbers dramatically more suspenseful with longer rolling delays", () => {
-    // Tier 1 (Grand Prize): 3.0s per digit (4 digits = 12.0s, 5 digits = 15.0s)
+    // Tier 1 (Grand Prize): 1.25x non-linear escalation (4 digits = 12.05s, 5.0s final climax)
     expect(
-      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 1)),
-    ).toEqual([3000, 6000, 9000, 12000, 15000]);
+      [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 1)),
+    ).toEqual([1650, 3900, 7050, 12050]);
 
-    // Tier 2 (Hadiah Utama): 2.6s per digit (4 digits = 10.4s)
+    // Tier 2 (Hadiah Utama): 1.12x escalation
     expect(
-      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 2)),
-    ).toEqual([2600, 5200, 7800, 10400, 13000]);
+      [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 2)),
+    ).toEqual([1450, 3450, 6250, 10750]);
 
-    // Tier 3 (Hadiah Madya): 2.5s per digit (4 digits = 10.0s)
+    // Tier 3 (Hadiah Madya): 1.06x escalation
     expect(
-      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 3)),
-    ).toEqual([2500, 5000, 7500, 10000, 12500]);
+      [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 3)),
+    ).toEqual([1400, 3300, 5950, 10200]);
 
-    // Tier 4+ (Hadiah Hiburan): 2.4s per digit (4 digits = 9.6s ~ 10s)
+    // Tier 4+ (Hadiah Hiburan): 1.0x base escalation
     expect(
-      [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full", 4)),
-    ).toEqual([2400, 4800, 7200, 9600, 12000]);
+      [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 4)),
+    ).toEqual([1300, 3100, 5600, 9600]);
   });
 
   it("keeps the operator reveal short and recovery static", () => {
