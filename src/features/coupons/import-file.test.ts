@@ -43,6 +43,43 @@ describe("coupon import file parsing", () => {
     expect(parsed.rows[0].values["Nomor Kupon"]).toBe("0007");
   });
 
+  it("automatically maps buyer columns and ignores empty trailing XLSX columns", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Kupon");
+    sheet.addRow([
+      "NO SUMBER",
+      "PIC",
+      "NOMOR KUPON",
+      "NAMA PEMBELI",
+      "NOMINAL",
+      "KETERANGAN",
+      "HADIAH",
+    ]);
+    sheet.addRow([1, "PIC", "0001", "Nama Pembeli", 200000, "LUNAS", ""]);
+    sheet.getColumn(26).width = 12;
+
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    const parsed = await parseCouponFile("data-kupon.xlsx", buffer);
+
+    expect(parsed.headers).toEqual([
+      "NO SUMBER",
+      "PIC",
+      "NOMOR KUPON",
+      "NAMA PEMBELI",
+      "NOMINAL",
+      "KETERANGAN",
+      "HADIAH",
+    ]);
+    expect(inferCouponColumnMapping(parsed.headers)).toMatchObject({
+      couponNumber: "NOMOR KUPON",
+      holderName: "NAMA PEMBELI",
+    });
+    expect(parsed.rows[0].values).toMatchObject({
+      "NOMOR KUPON": "0001",
+      "NAMA PEMBELI": "Nama Pembeli",
+    });
+  });
+
   it("creates an XLSX template with coupon numbers stored as text", async () => {
     const buffer = await createXlsxCouponTemplate();
     const parsed = await parseCouponFile("template.xlsx", buffer);

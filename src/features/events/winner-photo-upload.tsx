@@ -31,8 +31,8 @@ export function WinnerPhotoUpload({
   const [showWebcam, setShowWebcam] = useState(false);
 
   const uploadPhotoFile = async (file: File) => {
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Ukuran foto maksimal 5MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Ukuran foto maksimal 4 MB.");
       return;
     }
 

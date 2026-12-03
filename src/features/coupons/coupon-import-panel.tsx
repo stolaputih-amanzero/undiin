@@ -432,9 +432,12 @@ export function CouponImportPanel({
               <span>
                 {file
                   ? `${(file.size / 1024).toFixed(1)} KB · ${headers.length} kolom terdeteksi`
-                  : "Seret file CSV/XLSX ke area ini atau klik untuk memilih."}
+                  : "Seret file CSV/XLSX ke area ini atau klik untuk memilih. Kolom NOMOR KUPON dan NAMA PEMBELI dikenali otomatis."}
               </span>
-              <small>Maksimal 5 MB dan 25.000 baris per file.</small>
+              <small>
+                Maksimal 5 MB dan 25.000 baris. Format .xls lama perlu disimpan
+                sebagai .xlsx.
+              </small>
             </button>
           </div>
           <div className="coupon-template-links">

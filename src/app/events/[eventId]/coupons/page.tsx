@@ -9,7 +9,7 @@ import { CouponRowActions } from "@/features/coupons/coupon-row-actions";
 import { CouponStatusControl } from "@/features/coupons/coupon-status-control";
 import { ManualCouponPanel } from "@/features/coupons/manual-coupon-panel";
 import { ResetCouponsModal } from "@/features/coupons/reset-coupons-modal";
-import { requireRole } from "@/lib/auth/require-role";
+import { requirePageRole } from "@/lib/auth/require-role";
 import { couponImports, coupons, events } from "@/db/schema";
 import { db } from "@/lib/db";
 
@@ -34,7 +34,13 @@ export default async function EventCouponsPage({
   params,
   searchParams,
 }: Props) {
-  const actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
+  const actor = await requirePageRole([
+    "ADMIN",
+    "SUPER_ADMIN",
+    "OPERATOR",
+    "AUDITOR",
+    "VIEWER",
+  ]);
   const [{ eventId }, query] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
     notFound();
@@ -143,7 +149,12 @@ export default async function EventCouponsPage({
         </div>
       </div>
 
-      <EventSubnav active="coupons" eventId={event.id} status={event.status} />
+      <EventSubnav
+        active="coupons"
+        eventId={event.id}
+        presentationToken={event.presentationToken}
+        status={event.status}
+      />
 
       <section className="panel coupon-import-panel">
         <div className="panel-heading">

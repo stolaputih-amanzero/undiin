@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   auditLogs,
   coupons,
+  drawSessions,
   draws,
   events,
   prizeSlots,
@@ -54,8 +55,8 @@ export async function voidFinalWinner(
       .for("update")
       .limit(1);
     if (!event) return { kind: "NOT_FOUND" } as const;
-    if (event.status !== "COMPLETED") {
-      return { kind: "NOT_COMPLETED" } as const;
+    if (event.status !== "COMPLETED" && event.status !== "RUNNING") {
+      return { kind: "NOT_EDITABLE" } as const;
     }
 
     const [winner] = await tx
@@ -78,6 +79,7 @@ export async function voidFinalWinner(
     const [detail] = await tx
       .select({
         drawStatus: draws.status,
+        sessionId: draws.sessionId,
         couponNumber: coupons.couponNumber,
         holderName: coupons.holderName,
         prizeName: prizes.name,
@@ -94,12 +96,55 @@ export async function voidFinalWinner(
     }
 
     const now = new Date();
+    if (event.status === "COMPLETED") {
+      const [session] = await tx
+        .select({ id: drawSessions.id, status: drawSessions.status })
+        .from(drawSessions)
+        .where(
+          and(
+            eq(drawSessions.id, detail.sessionId),
+            eq(drawSessions.eventId, event.id),
+          ),
+        )
+        .for("update")
+        .limit(1);
+      if (!session || session.status !== "CLOSED") {
+        return { kind: "SESSION_NOT_CLOSED" } as const;
+      }
+    }
+
     const [voided] = await tx
       .update(winners)
       .set({ status: "VOID", voidedAt: now, voidReason: reason })
       .where(and(eq(winners.id, winner.id), eq(winners.status, "CONFIRMED")))
       .returning({ id: winners.id });
     if (!voided) return { kind: "ALREADY_CORRECTED" } as const;
+
+    if (event.status === "COMPLETED") {
+      const [reopenedSession] = await tx
+        .update(drawSessions)
+        .set({ status: "OPEN", endedAt: null })
+        .where(
+          and(
+            eq(drawSessions.id, detail.sessionId),
+            eq(drawSessions.eventId, event.id),
+            eq(drawSessions.status, "CLOSED"),
+          ),
+        )
+        .returning({ id: drawSessions.id });
+      if (!reopenedSession) {
+        return { kind: "SESSION_NOT_CLOSED" } as const;
+      }
+
+      const [reopenedEvent] = await tx
+        .update(events)
+        .set({ status: "RUNNING", completedAt: null, updatedAt: now })
+        .where(and(eq(events.id, event.id), eq(events.status, "COMPLETED")))
+        .returning({ id: events.id });
+      if (!reopenedEvent) {
+        return { kind: "NOT_EDITABLE" } as const;
+      }
+    }
 
     await tx.insert(auditLogs).values({
       eventId: event.id,
@@ -125,14 +170,35 @@ export async function voidFinalWinner(
       },
       reason,
     });
+    if (event.status === "COMPLETED") {
+      await tx.insert(auditLogs).values({
+        eventId: event.id,
+        actorId: actor.id,
+        action: "EVENT_REOPENED_FOR_REDRAW",
+        entityType: "event",
+        entityId: event.id,
+        beforeJson: { status: "COMPLETED" },
+        afterJson: {
+          status: "RUNNING",
+          drawSessionId: detail.sessionId,
+          prizeId: winner.prizeId,
+          slotNumber: detail.slotNumber,
+          winnerId: winner.id,
+        },
+        reason,
+      });
+    }
     return { kind: "VOIDED" } as const;
   });
 
   if (outcome.kind === "NOT_FOUND") {
     return { error: "Acara tidak ditemukan." };
   }
-  if (outcome.kind === "NOT_COMPLETED") {
-    return { error: "Koreksi hanya dapat dilakukan setelah acara selesai." };
+  if (outcome.kind === "NOT_EDITABLE") {
+    return { error: "Acara tidak dapat dibuka kembali untuk undian ulang." };
+  }
+  if (outcome.kind === "SESSION_NOT_CLOSED") {
+    return { error: "Sesi undian tidak dapat dibuka kembali." };
   }
   if (outcome.kind === "WINNER_NOT_FOUND") {
     return { error: "Pemenang tidak ditemukan pada acara ini." };
@@ -147,7 +213,11 @@ export async function voidFinalWinner(
   revalidatePath(`/events/${eventId}/results`);
   revalidatePath(`/events/${eventId}/results/print`);
   revalidatePath(`/api/events/${eventId}/results`);
+  revalidatePath(`/events/${eventId}/operator`);
+  revalidatePath(`/operator/${eventId}`);
+  revalidatePath(`/presentation/${eventId}`);
   return {
-    success: "Pemenang dibatalkan dan koreksi tercatat di audit trail.",
+    success:
+      "Pemenang dibatalkan. Slot hadiah dibuka kembali untuk undian ulang.",
   };
 }

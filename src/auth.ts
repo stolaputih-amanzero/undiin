@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, count, eq, gt, lt, sql } from "drizzle-orm";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
@@ -6,15 +7,30 @@ import { auditLogs, authLoginAttempts, users } from "@/db/schema";
 import { canManageEvents, canOperateDraw, isUserRole } from "@/lib/auth/roles";
 import { verifyPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db";
+import { getEnv } from "@/lib/env";
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(1).max(128),
 });
 
-const MAX_FAILED_ATTEMPTS = 5;
+const MAX_FAILED_ATTEMPTS_PER_IP_EMAIL = 5;
+const MAX_FAILED_ATTEMPTS_PER_IP = 15;
+const MAX_FAILED_ATTEMPTS_GLOBAL_EMAIL = 25;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_ATTEMPT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+function extractClientIpHash(request?: Request): string {
+  const forwarded = request?.headers?.get("x-forwarded-for");
+  const rawIp =
+    forwarded?.split(",")[0]?.trim() ||
+    request?.headers?.get("x-real-ip")?.trim() ||
+    "unknown";
+  return createHash("sha256")
+    .update(`${rawIp}:${getEnv().AUTH_SECRET}`)
+    .digest("hex")
+    .slice(0, 32);
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   session: {
@@ -30,7 +46,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(input) {
+      async authorize(input, request) {
         const parsed = credentialsSchema.safeParse(input);
 
         if (!parsed.success) {
@@ -38,32 +54,64 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const { email, password } = parsed.data;
+        const ipHash = extractClientIpHash(request);
         const now = new Date();
         const cutoff = new Date(now.getTime() - RATE_LIMIT_WINDOW_MS);
+        const shouldPruneOldAttempts = Math.random() < 0.02;
         const retentionCutoff = new Date(
           now.getTime() - LOGIN_ATTEMPT_RETENTION_MS,
         );
 
         return db.transaction(async (tx) => {
           await tx.execute(
-            sql`select pg_advisory_xact_lock(hashtextextended(${email}, 0))`,
+            sql`select pg_advisory_xact_lock(hashtextextended(${`${email}:${ipHash}`}, 0))`,
           );
-          await tx
-            .delete(authLoginAttempts)
-            .where(lt(authLoginAttempts.attemptedAt, retentionCutoff));
+          if (shouldPruneOldAttempts) {
+            await tx
+              .delete(authLoginAttempts)
+              .where(lt(authLoginAttempts.attemptedAt, retentionCutoff));
+          }
 
-          const [recentFailures] = await tx
-            .select({ total: count() })
-            .from(authLoginAttempts)
-            .where(
-              and(
-                eq(authLoginAttempts.email, email),
-                eq(authLoginAttempts.succeeded, false),
-                gt(authLoginAttempts.attemptedAt, cutoff),
-              ),
-            );
+          const [[ipEmailFailures], [ipFailures], [globalEmailFailures]] =
+            await Promise.all([
+              tx
+                .select({ total: count() })
+                .from(authLoginAttempts)
+                .where(
+                  and(
+                    eq(authLoginAttempts.email, email),
+                    eq(authLoginAttempts.ipHash, ipHash),
+                    eq(authLoginAttempts.succeeded, false),
+                    gt(authLoginAttempts.attemptedAt, cutoff),
+                  ),
+                ),
+              tx
+                .select({ total: count() })
+                .from(authLoginAttempts)
+                .where(
+                  and(
+                    eq(authLoginAttempts.ipHash, ipHash),
+                    eq(authLoginAttempts.succeeded, false),
+                    gt(authLoginAttempts.attemptedAt, cutoff),
+                  ),
+                ),
+              tx
+                .select({ total: count() })
+                .from(authLoginAttempts)
+                .where(
+                  and(
+                    eq(authLoginAttempts.email, email),
+                    eq(authLoginAttempts.succeeded, false),
+                    gt(authLoginAttempts.attemptedAt, cutoff),
+                  ),
+                ),
+            ]);
 
-          if (recentFailures.total >= MAX_FAILED_ATTEMPTS) {
+          if (
+            ipEmailFailures.total >= MAX_FAILED_ATTEMPTS_PER_IP_EMAIL ||
+            ipFailures.total >= MAX_FAILED_ATTEMPTS_PER_IP ||
+            globalEmailFailures.total >= MAX_FAILED_ATTEMPTS_GLOBAL_EMAIL
+          ) {
             return null;
           }
 
@@ -82,6 +130,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           await tx.insert(authLoginAttempts).values({
             email,
+            ipHash,
             succeeded: authenticated,
             attemptedAt: now,
           });
@@ -152,7 +201,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (
         pathname === "/login" ||
         pathname.startsWith("/api/auth/") ||
-        pathname === "/presentation" ||
         pathname.startsWith("/presentation/")
       ) {
         return true;

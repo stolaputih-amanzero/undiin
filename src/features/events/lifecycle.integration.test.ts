@@ -282,6 +282,21 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
       correctionForm.set("eventId", eventId!);
       correctionForm.set("winnerId", finalized.draw.winnerId);
       correctionForm.set("reason", "Hasil dikoreksi untuk uji integritas.");
+      mocks.auth.mockResolvedValue({
+        user: {
+          id: "00000000-0000-4000-8000-000000000003",
+          role: "OPERATOR",
+        },
+      });
+      await expect(
+        correctionActions.voidFinalWinner({}, correctionForm),
+      ).rejects.toThrow("FORBIDDEN");
+      mocks.auth.mockResolvedValue({
+        user: {
+          id: "00000000-0000-4000-8000-000000000001",
+          role: "ADMIN",
+        },
+      });
       expect(
         await correctionActions.voidFinalWinner({}, correctionForm),
       ).toMatchObject({ success: expect.any(String) });
@@ -300,6 +315,20 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
         voidReason: "Hasil dikoreksi untuk uji integritas.",
       });
       expect(correctedWinner?.drawId).toBe(selected.draw.id);
+
+      const [reopenedEvent] = await db
+        .select({ status: schema.events.status })
+        .from(schema.events)
+        .where(eq(schema.events.id, eventId!))
+        .limit(1);
+      expect(reopenedEvent?.status).toBe("RUNNING");
+      const reopenedSessions = await db
+        .select({ status: schema.drawSessions.status })
+        .from(schema.drawSessions)
+        .where(eq(schema.drawSessions.eventId, eventId!));
+      expect(
+        reopenedSessions.some((session) => session.status === "OPEN"),
+      ).toBe(true);
 
       const [originalDraw] = await db
         .select({
@@ -321,6 +350,58 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
       expect(afterCorrection?.winnerCorrections).toHaveLength(1);
       expect(afterCorrection?.summary.totalWinners).toBe(0);
 
+      const redrawn = await operatorRoute.POST(
+        new Request("http://localhost", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ idempotencyKey: randomUUID() }),
+        }),
+        { params: Promise.resolve({ eventId: eventId! }) },
+      );
+      const redrawResult = await redrawn.json();
+      expect(redrawn.status, JSON.stringify(redrawResult)).toBe(200);
+      const replacementSelection = redrawResult as {
+        draw: {
+          id: string;
+          status: string;
+          couponNumber: string;
+          slotNumber: number;
+        };
+      };
+      expect(replacementSelection.draw).toMatchObject({
+        status: "SELECTED",
+        slotNumber: canonicalWinner.slotNumber,
+      });
+      expect(replacementSelection.draw.couponNumber).not.toBe(
+        winnerCouponNumber,
+      );
+
+      const replacementConfirmation = await confirmDrawRoute.POST(
+        new Request("http://localhost", { method: "POST" }),
+        { params: Promise.resolve({ drawId: replacementSelection.draw.id }) },
+      );
+      expect(replacementConfirmation.status).toBe(200);
+      const replacementFinalization = await finalizeDrawRoute.POST(
+        new Request("http://localhost", { method: "POST" }),
+        { params: Promise.resolve({ drawId: replacementSelection.draw.id }) },
+      );
+      expect(replacementFinalization.status).toBe(200);
+      const completedAgain = await completionActions.completeEvent(
+        {},
+        completionForm,
+      );
+      expect(completedAgain).toMatchObject({ success: expect.any(String) });
+
+      const afterRedraw = await import("./results-data").then(
+        ({ getEventResults }) => getEventResults(eventId!),
+      );
+      expect(afterRedraw?.winners).toHaveLength(1);
+      expect(afterRedraw?.winners[0]?.couponNumber).toBe(
+        replacementSelection.draw.couponNumber,
+      );
+      expect(afterRedraw?.winnerCorrections).toHaveLength(1);
+      expect(afterRedraw?.summary.totalWinners).toBe(1);
+
       const drawsBeforeArchive = await db
         .select({ id: schema.draws.id })
         .from(schema.draws)
@@ -329,7 +410,7 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
           eq(schema.draws.sessionId, schema.drawSessions.id),
         )
         .where(eq(schema.drawSessions.eventId, eventId!));
-      expect(drawsBeforeArchive).toHaveLength(1);
+      expect(drawsBeforeArchive).toHaveLength(2);
 
       const archiveForm = new FormData();
       archiveForm.set("eventId", eventId!);
@@ -486,14 +567,19 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
           `.${format}`,
         );
         if (format === "csv") {
-          expect(await exportResponse.text()).not.toContain(winnerCouponNumber);
+          const csv = await exportResponse.text();
+          expect(csv).not.toContain(winnerCouponNumber);
+          expect(csv).toContain(replacementSelection.draw.couponNumber);
         } else {
           expect(exportResponse.headers.get("content-type")).toContain(
             "spreadsheetml",
           );
           const workbook = new ExcelJS.Workbook();
           await workbook.xlsx.load(await exportResponse.arrayBuffer());
-          expect(workbook.getWorksheet("Pemenang")?.rowCount).toBe(1);
+          expect(workbook.getWorksheet("Pemenang")?.rowCount).toBe(2);
+          expect(workbook.getWorksheet("Pemenang")?.getCell("C2").value).toBe(
+            replacementSelection.draw.couponNumber,
+          );
         }
       }
 
@@ -502,7 +588,9 @@ describe.skipIf(!integrationEnabled)("event lifecycle integration", () => {
       });
       const archivedPrintHtml = renderToStaticMarkup(archivedPrintPage);
       expect(archivedPrintHtml).toContain("ARCHIVED · HASIL COMPLETED");
-      expect(archivedPrintHtml).toContain("Tidak ada pemenang final.");
+      expect(archivedPrintHtml).toContain(
+        replacementSelection.draw.couponNumber,
+      );
       expect(archivedPrintHtml).not.toContain(winnerCouponNumber);
 
       const persistedCorrection = await db

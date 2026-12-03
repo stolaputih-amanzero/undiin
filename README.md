@@ -62,9 +62,10 @@ Do not use a committed or shared secret in production.
 - persisted event creation, search, detail, settings, and archival;
 - per-event RANDOM/HYBRID settings, Hiburan-only balanced-block policy,
   animation settings, and server-validated readiness before event lock;
-- CSV/XLSX coupon import with column mapping, duplicate/format validation,
-  optional block assignment, preview, transactional confirmation, coupon list,
-  and audit records;
+- CSV/XLSX coupon import with automatic `NOMOR KUPON` and `NAMA PEMBELI`
+  column detection, column mapping, duplicate/format validation, optional
+  block assignment, preview, transactional confirmation, coupon list, and
+  audit records. Legacy `.xls` files must be saved as `.xlsx` first;
 - prize CRUD with extensible categories, tiers, draw order, status, explicit
   quantity-backed prize slots, and prize configuration checks in event
   readiness;
@@ -84,7 +85,8 @@ Do not use a committed or shared secret in production.
   completion preflight and transactional event closure, plus CSV and
   multi-sheet XLSX result exports from one canonical dataset;
 - official printable/PDF results for completed events and admin-only,
-  reason-required winner cancellation with transactional audit records;
+  reason-required winner cancellation and completed-event reopening for
+  same-slot redraws with transactional audit records;
 - completed-event archiving with server-side authorization, audit history,
   retained read-only results/exports/print, and no unarchive workflow;
 - authenticated, read-only dashboard with server-side aggregate event,

@@ -44,3 +44,5 @@ next-env.d.ts
 # uploads
 public/uploads/winners/*
 !public/uploads/winners/.gitkeep
+public/uploads/prizes/*
+!public/uploads/prizes/.gitkeep

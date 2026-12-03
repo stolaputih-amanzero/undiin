@@ -3,8 +3,10 @@ import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventForm } from "@/features/events/event-form";
 import { createEvent } from "@/features/events/actions";
+import { requirePageRole } from "@/lib/auth/require-role";
 
-export default function NewEventPage() {
+export default async function NewEventPage() {
+  await requirePageRole(["ADMIN", "SUPER_ADMIN"]);
   return (
     <AppShell>
       <div className="back-link-wrap">

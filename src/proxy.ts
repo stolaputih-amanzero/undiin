@@ -6,6 +6,7 @@ export const config = {
     "/dashboard/:path*",
     "/events/:path*",
     "/operator/:path*",
+    "/presentation",
     "/users/:path*",
   ],
 };

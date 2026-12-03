@@ -2,7 +2,7 @@ import { desc } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { auth } from "@/auth";
 import { users } from "@/db/schema";
-import { requireRole } from "@/lib/auth/require-role";
+import { requirePageRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import {
   CreateUserForm,
@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage() {
-  await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  await requirePageRole(["ADMIN", "SUPER_ADMIN"]);
   const session = await auth();
   const canManageSuperAdmins = session?.user?.role === "SUPER_ADMIN";
   const userRows = await db

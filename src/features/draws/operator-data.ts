@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import {
   auditLogs,
   coupons,
@@ -35,7 +48,12 @@ export type AvailablePrizeOption = {
 };
 
 export type OperatorSnapshot = {
-  event: { id: string; title: string; status: "LOCKED" | "RUNNING" };
+  event: {
+    id: string;
+    title: string;
+    status: "LOCKED" | "RUNNING";
+    presentationToken: string | null;
+  };
   remainingSlots: number;
   availablePrizes: AvailablePrizeOption[];
   nextSlot: {
@@ -102,11 +120,13 @@ async function findNextSlot(
     .select({ slotId: draws.prizeSlotId })
     .from(draws)
     .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
+    .leftJoin(winners, eq(winners.drawId, draws.id))
     .where(
       and(
         eq(drawSessions.eventId, eventId),
         eq(draws.status, "FINALIZED"),
         isNotNull(draws.prizeSlotId),
+        or(isNull(winners.id), eq(winners.status, "CONFIRMED")),
       ),
     );
   const finalizedSlotIds = new Set(
@@ -271,73 +291,88 @@ async function getEligibleSummary(
       eligibilityRule: slot.eligibilityRule,
     },
   });
-  const activeCoupons = await tx
+  const blockKeys = resolved.eligibilityRule?.blockKeys;
+  const couponNumbers = resolved.eligibilityRule?.couponNumbers;
+  if (
+    (blockKeys && blockKeys.length === 0) ||
+    (couponNumbers && couponNumbers.length === 0)
+  ) {
+    return {
+      strategy: resolved.strategy,
+      eligibleCount: 0,
+      blocks: [],
+    };
+  }
+
+  const conditions: SQL[] = [
+    eq(coupons.eventId, eventId),
+    eq(coupons.status, "ACTIVE"),
+    sql`not exists (
+      select 1 from ${draws}
+      inner join ${drawSessions} on ${draws.sessionId} = ${drawSessions.id}
+      where ${drawSessions.eventId} = ${eventId}
+        and ${draws.couponId} = ${coupons.id}
+        and ${draws.status} in ('REQUESTED', 'SELECTED', 'CONFIRMED')
+    )`,
+    sql`not exists (
+      select 1 from ${draws}
+      left join ${winners} on ${winners.drawId} = ${draws.id}
+      where ${draws.prizeSlotId} = ${slot.slotId}
+        and ${draws.couponId} = ${coupons.id}
+        and (
+          ${draws.status} = 'REJECTED'
+          or (${draws.status} = 'FINALIZED' and ${winners.status} = 'VOID')
+        )
+    )`,
+  ];
+
+  if (!config.allowRepeatWinner) {
+    conditions.push(
+      sql`not exists (
+        select 1 from ${winners}
+        where ${winners.eventId} = ${eventId}
+          and ${winners.couponId} = ${coupons.id}
+          and ${winners.status} = 'CONFIRMED'
+      )`,
+    );
+  }
+
+  if (blockKeys) {
+    const upperKeys = blockKeys.map((key) => key.toLocaleUpperCase());
+    conditions.push(
+      sql`${coupons.blockKey} is not null and upper(${coupons.blockKey}) in (${sql.join(
+        upperKeys.map((key) => sql`${key}`),
+        sql`, `,
+      )})`,
+    );
+  }
+
+  if (couponNumbers) {
+    conditions.push(inArray(coupons.normalizedNumber, couponNumbers));
+  }
+
+  const grouped = await tx
     .select({
-      id: coupons.id,
-      eventId: coupons.eventId,
-      couponNumber: coupons.couponNumber,
-      normalizedNumber: coupons.normalizedNumber,
-      blockKey: coupons.blockKey,
-      status: coupons.status,
+      blockKey: sql<
+        string | null
+      >`nullif(upper(btrim(${coupons.blockKey})), '')`,
+      total: count(),
     })
     .from(coupons)
-    .where(and(eq(coupons.eventId, eventId), eq(coupons.status, "ACTIVE")));
-  const confirmedWinners = config.allowRepeatWinner
-    ? []
-    : await tx
-        .select({ couponId: winners.couponId })
-        .from(winners)
-        .where(
-          and(eq(winners.eventId, eventId), eq(winners.status, "CONFIRMED")),
-        );
-  const reservedDraws = await tx
-    .select({ couponId: draws.couponId })
-    .from(draws)
-    .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
-    .where(
-      and(
-        eq(drawSessions.eventId, eventId),
-        inArray(draws.status, ["REQUESTED", "SELECTED", "CONFIRMED"]),
-        isNotNull(draws.couponId),
-      ),
-    );
-  const rejectedSlotDraws = await tx
-    .select({ couponId: draws.couponId })
-    .from(draws)
-    .where(
-      and(
-        eq(draws.prizeSlotId, slot.slotId),
-        eq(draws.status, "REJECTED"),
-        isNotNull(draws.couponId),
-      ),
-    );
+    .where(and(...conditions))
+    .groupBy(sql`nullif(upper(btrim(${coupons.blockKey})), '')`);
 
-  const eligibleCoupons = buildEligiblePool(activeCoupons, {
-    eventId,
-    allowRepeatWinner: config.allowRepeatWinner,
-    confirmedWinnerCouponIds: new Set(
-      confirmedWinners.map(({ couponId }) => couponId),
-    ),
-    reservedCouponIds: new Set([
-      ...reservedDraws.flatMap(({ couponId }) => (couponId ? [couponId] : [])),
-      ...rejectedSlotDraws.flatMap(({ couponId }) =>
-        couponId ? [couponId] : [],
-      ),
-    ]),
-    eligibilityRule: resolved.eligibilityRule,
-  });
-  const blocks = [
-    ...new Set(
-      eligibleCoupons.flatMap((coupon) => {
-        const key = coupon.blockKey?.trim().toLocaleUpperCase();
-        return key ? [key] : [];
-      }),
-    ),
-  ].sort();
+  const eligibleCount = grouped.reduce(
+    (sum, row) => sum + Number(row.total),
+    0,
+  );
+  const blocks = grouped
+    .flatMap((row) => (row.blockKey ? [row.blockKey] : []))
+    .sort();
 
   return {
     strategy: resolved.strategy,
-    eligibleCount: eligibleCoupons.length,
+    eligibleCount,
     blocks,
   };
 }
@@ -349,12 +384,26 @@ export async function getOperatorSnapshot(
   const { db } = await import("../../lib/db");
   return db.transaction(async (tx) => {
     const [event] = await tx
-      .select({ id: events.id, title: events.title, status: events.status })
+      .select({
+        id: events.id,
+        title: events.title,
+        status: events.status,
+        presentationToken: events.presentationToken,
+      })
       .from(events)
       .where(eq(events.id, eventId))
       .limit(1);
     if (!event || (event.status !== "LOCKED" && event.status !== "RUNNING")) {
       return null;
+    }
+
+    let presentationToken = event.presentationToken;
+    if (!presentationToken) {
+      presentationToken = randomBytes(20).toString("base64url");
+      await tx
+        .update(events)
+        .set({ presentationToken })
+        .where(and(eq(events.id, event.id), isNull(events.presentationToken)));
     }
 
     const activeDraw = await findEventActiveDraw(tx, eventId);
@@ -366,7 +415,12 @@ export async function getOperatorSnapshot(
     );
     if (!slot) {
       return {
-        event: { id: event.id, title: event.title, status: event.status },
+        event: {
+          id: event.id,
+          title: event.title,
+          status: event.status,
+          presentationToken,
+        },
         remainingSlots,
         availablePrizes: [],
         nextSlot: null,
@@ -376,7 +430,12 @@ export async function getOperatorSnapshot(
 
     const summary = await getEligibleSummary(tx, eventId, slot);
     return {
-      event: { id: event.id, title: event.title, status: event.status },
+      event: {
+        id: event.id,
+        title: event.title,
+        status: event.status,
+        presentationToken,
+      },
       remainingSlots,
       availablePrizes,
       nextSlot: {
@@ -539,6 +598,10 @@ export async function getLatestFinalizedWinner(eventId: string) {
     })
     .from(draws)
     .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
+    .innerJoin(
+      winners,
+      and(eq(winners.drawId, draws.id), eq(winners.status, "CONFIRMED")),
+    )
     .innerJoin(events, eq(drawSessions.eventId, events.id))
     .innerJoin(coupons, eq(draws.couponId, coupons.id))
     .innerJoin(prizes, eq(draws.prizeId, prizes.id))
@@ -564,13 +627,89 @@ export async function getEventForPresentation(eventId: string) {
     return null;
   }
 
-  const [config] = await db
-    .select({
-      animationConfig: eventConfigs.animationConfig,
-    })
-    .from(eventConfigs)
-    .where(eq(eventConfigs.eventId, eventId))
-    .limit(1);
+  const [
+    [config],
+    latestWinner,
+    [latestDraw],
+    finalizedWinners,
+  ] = await Promise.all([
+    db
+      .select({
+        animationConfig: eventConfigs.animationConfig,
+      })
+      .from(eventConfigs)
+      .where(eq(eventConfigs.eventId, eventId))
+      .limit(1),
+    getLatestFinalizedWinner(eventId),
+    db
+      .select({
+        id: draws.id,
+        status: draws.status,
+        couponNumber: coupons.couponNumber,
+        holderName: coupons.holderName,
+        prizeName: prizes.name,
+        prizeImageUrl: prizes.imageUrl,
+        prizeDescription: prizes.description,
+        prizeTier: prizes.tier,
+        slotNumber: prizeSlots.slotNumber,
+        sequenceNo: draws.sequenceNo,
+        strategy: draws.strategy,
+        selectedBlock: sql<
+          string | null
+        >`${draws.policySnapshot}->>'selectedBlock'`,
+        poolSize: draws.poolSize,
+      })
+      .from(draws)
+      .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
+      .leftJoin(winners, eq(winners.drawId, draws.id))
+      .leftJoin(coupons, eq(draws.couponId, coupons.id))
+      .innerJoin(prizes, eq(draws.prizeId, prizes.id))
+      .leftJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
+      .where(
+        and(
+          eq(drawSessions.eventId, eventId),
+          or(
+            inArray(draws.status, ["SELECTED", "CONFIRMED", "REJECTED"]),
+            and(
+              eq(draws.status, "FINALIZED"),
+              or(isNull(winners.id), eq(winners.status, "CONFIRMED")),
+            ),
+          ),
+        ),
+      )
+      .orderBy(
+        desc(sql`coalesce(${draws.finalizedAt}, ${draws.requestedAt})`),
+        desc(draws.sequenceNo),
+      )
+      .limit(1),
+    db
+      .select({
+        drawId: draws.id,
+        sequenceNo: draws.sequenceNo,
+        prizeId: prizes.id,
+        prizeName: prizes.name,
+        prizeTier: prizes.tier,
+        prizeImageUrl: prizes.imageUrl,
+        couponNumber: coupons.couponNumber,
+        holderName: coupons.holderName,
+        blockKey: coupons.blockKey,
+        slotNumber: prizeSlots.slotNumber,
+        finalizedAt: draws.finalizedAt,
+      })
+      .from(draws)
+      .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
+      .innerJoin(
+        winners,
+        and(eq(winners.drawId, draws.id), eq(winners.status, "CONFIRMED")),
+      )
+      .innerJoin(coupons, eq(draws.couponId, coupons.id))
+      .innerJoin(prizes, eq(draws.prizeId, prizes.id))
+      .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
+      .where(
+        and(eq(drawSessions.eventId, eventId), eq(draws.status, "FINALIZED")),
+      )
+      .orderBy(asc(prizes.tier), asc(draws.sequenceNo)),
+  ]);
 
   const rawAnimation = (config?.animationConfig ?? {}) as {
     soundEnabled?: boolean;
@@ -582,69 +721,6 @@ export async function getEventForPresentation(eventId: string) {
     confettiEnabled: rawAnimation.confettiEnabled ?? true,
     revealMode: rawAnimation.revealMode ?? "LEFT_TO_RIGHT",
   };
-
-  const latestWinner = await getLatestFinalizedWinner(eventId);
-  const [latestDraw] = await db
-    .select({
-      id: draws.id,
-      status: draws.status,
-      couponNumber: coupons.couponNumber,
-      holderName: coupons.holderName,
-      prizeName: prizes.name,
-      prizeImageUrl: prizes.imageUrl,
-      prizeDescription: prizes.description,
-      prizeTier: prizes.tier,
-      slotNumber: prizeSlots.slotNumber,
-      sequenceNo: draws.sequenceNo,
-      strategy: draws.strategy,
-      selectedBlock: sql<
-        string | null
-      >`${draws.policySnapshot}->>'selectedBlock'`,
-      poolSize: draws.poolSize,
-    })
-    .from(draws)
-    .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
-    .leftJoin(coupons, eq(draws.couponId, coupons.id))
-    .innerJoin(prizes, eq(draws.prizeId, prizes.id))
-    .leftJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
-    .where(
-      and(
-        eq(drawSessions.eventId, eventId),
-        inArray(draws.status, [
-          "SELECTED",
-          "CONFIRMED",
-          "REJECTED",
-          "FINALIZED",
-        ]),
-      ),
-    )
-    .orderBy(
-      desc(sql`coalesce(${draws.finalizedAt}, ${draws.requestedAt})`),
-      desc(draws.sequenceNo),
-    )
-    .limit(1);
-
-  const finalizedWinners = await db
-    .select({
-      drawId: draws.id,
-      sequenceNo: draws.sequenceNo,
-      prizeId: prizes.id,
-      prizeName: prizes.name,
-      prizeTier: prizes.tier,
-      prizeImageUrl: prizes.imageUrl,
-      couponNumber: coupons.couponNumber,
-      holderName: coupons.holderName,
-      blockKey: coupons.blockKey,
-      slotNumber: prizeSlots.slotNumber,
-      finalizedAt: draws.finalizedAt,
-    })
-    .from(draws)
-    .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
-    .innerJoin(coupons, eq(draws.couponId, coupons.id))
-    .innerJoin(prizes, eq(draws.prizeId, prizes.id))
-    .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
-    .where(and(eq(drawSessions.eventId, eventId), eq(draws.status, "FINALIZED")))
-    .orderBy(asc(prizes.tier), asc(draws.sequenceNo));
 
   return {
     event,

@@ -29,6 +29,7 @@ export async function getEventResults(eventId: string) {
         eventAt: events.eventAt,
         location: events.location,
         completedAt: events.completedAt,
+        presentationToken: events.presentationToken,
       })
       .from(events)
       .where(eq(events.id, eventId))
@@ -216,6 +217,7 @@ export async function getWinnerCertificate(eventId: string, winnerId: string) {
         eventAt: events.eventAt,
         location: events.location,
         completedAt: events.completedAt,
+        presentationToken: events.presentationToken,
       })
       .from(events)
       .where(eq(events.id, eventId))

@@ -62,8 +62,11 @@ export async function getCanonicalEventResults(eventId: string) {
     rejectionReason: draw.rejectionReason,
   }));
 
+  const { presentationToken: _omittedToken, ...exportableEvent } = event;
+  void _omittedToken;
+
   return {
-    event,
+    event: exportableEvent,
     summary,
     prizes: prizes.map((prize) => ({
       name: prize.name,

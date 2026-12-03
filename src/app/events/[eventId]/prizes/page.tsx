@@ -11,14 +11,20 @@ import {
 } from "@/features/prizes/prize-management";
 import { events, prizes, prizeSlots } from "@/db/schema";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth/require-role";
+import { requirePageRole } from "@/lib/auth/require-role";
 
 type Props = {
   params: Promise<{ eventId: string }>;
 };
 
 export default async function EventPrizesPage({ params }: Props) {
-  const actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
+  const actor = await requirePageRole([
+    "ADMIN",
+    "SUPER_ADMIN",
+    "OPERATOR",
+    "AUDITOR",
+    "VIEWER",
+  ]);
   const { eventId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
     notFound();
@@ -76,7 +82,12 @@ export default async function EventPrizesPage({ params }: Props) {
         <span className="readiness-score">{totalActiveSlots} slot aktif</span>
       </div>
 
-      <EventSubnav active="prizes" eventId={event.id} status={event.status} />
+      <EventSubnav
+        active="prizes"
+        eventId={event.id}
+        presentationToken={event.presentationToken}
+        status={event.status}
+      />
 
       {canEdit && (
         <PrizeCreateSection

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Copy,
   Gift,
   MonitorPlay,
   Radio,
@@ -48,6 +49,22 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
   );
   const [reasonNote, setReasonNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const presentationHref = snapshot.event.presentationToken
+    ? `/presentation/${eventId}?token=${encodeURIComponent(snapshot.event.presentationToken)}`
+    : `/presentation/${eventId}`;
+
+  async function handleCopyPresentationLink() {
+    try {
+      const fullUrl = new URL(presentationHref, window.location.origin).toString();
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      setError("Gagal menyalin tautan layar Big Screen.");
+    }
+  }
 
   const refresh = useCallback(
     async (targetPrizeId?: string | null) => {
@@ -216,9 +233,18 @@ export function OperatorConsole({ eventId, initialSnapshot }: Props) {
           <Link className="button button-quiet" href={`/events/${eventId}`}>
             Detail acara
           </Link>
+          <button
+            className="button button-quiet"
+            onClick={() => void handleCopyPresentationLink()}
+            title="Salin tautan rahasia proyektor Big Screen"
+            type="button"
+          >
+            {copiedLink ? <Check size={16} /> : <Copy size={16} />}
+            {copiedLink ? "Tautan Disalin" : "Salin Link Proyektor"}
+          </button>
           <Link
             className="button button-primary"
-            href={`/presentation/${eventId}`}
+            href={presentationHref}
             target="_blank"
           >
             <MonitorPlay size={16} /> Buka layar Big Screen

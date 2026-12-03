@@ -1,10 +1,19 @@
-import { and, count, countDistinct, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  count,
+  countDistinct,
+  eq,
+  inArray,
+  isNull,
+  or,
+} from "drizzle-orm";
 import {
   drawSessions,
   draws,
   events,
   prizes,
   prizeSlots,
+  winners,
 } from "../../db/schema";
 import { db } from "../../lib/db";
 import { evaluateCompletionPreflight } from "./completion-preflight";
@@ -38,11 +47,13 @@ export async function getEventCompletionPreflight(eventId: string) {
       .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
       .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
       .innerJoin(prizes, eq(prizeSlots.prizeId, prizes.id))
+      .leftJoin(winners, eq(winners.drawId, draws.id))
       .where(
         and(
           eq(drawSessions.eventId, eventId),
           eq(prizes.status, "ACTIVE"),
           eq(draws.status, "FINALIZED"),
+          or(isNull(winners.id), eq(winners.status, "CONFIRMED")),
         ),
       ),
     db
@@ -95,11 +106,13 @@ export async function getEventCompletionCounts(
     .innerJoin(drawSessions, eq(draws.sessionId, drawSessions.id))
     .innerJoin(prizeSlots, eq(draws.prizeSlotId, prizeSlots.id))
     .innerJoin(prizes, eq(prizeSlots.prizeId, prizes.id))
+    .leftJoin(winners, eq(winners.drawId, draws.id))
     .where(
       and(
         eq(drawSessions.eventId, eventId),
         eq(prizes.status, "ACTIVE"),
         eq(draws.status, "FINALIZED"),
+        or(isNull(winners.id), eq(winners.status, "CONFIRMED")),
       ),
     );
   const [unresolvedDrawRows] = await tx

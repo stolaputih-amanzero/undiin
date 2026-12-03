@@ -1,6 +1,6 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -85,6 +85,7 @@ export async function createEvent(
       .values({
         ...values,
         slug: createSlug(values.title),
+        presentationToken: randomBytes(20).toString("base64url"),
         createdBy: actor.id,
       })
       .returning();
@@ -674,4 +675,51 @@ export async function archiveEvent(
 
   revalidatePath("/events");
   redirect("/events");
+}
+
+export async function rotatePresentationToken(
+  eventId: string,
+): Promise<{ token?: string; error?: string }> {
+  const actor = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  if (!isUuid(eventId)) {
+    return { error: "ID acara tidak valid." };
+  }
+
+  const nextToken = randomBytes(20).toString("base64url");
+  const updated = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: events.id, status: events.status })
+      .from(events)
+      .where(eq(events.id, eventId))
+      .for("update")
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    await tx
+      .update(events)
+      .set({ presentationToken: nextToken, updatedAt: new Date() })
+      .where(eq(events.id, eventId));
+
+    await tx.insert(auditLogs).values({
+      eventId,
+      actorId: actor.id,
+      action: "PRESENTATION_TOKEN_ROTATED",
+      entityType: "event",
+      entityId: eventId,
+    });
+
+    return nextToken;
+  });
+
+  if (!updated) {
+    return { error: "Acara tidak ditemukan." };
+  }
+
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/operator/${eventId}`);
+  revalidatePath("/presentation");
+  return { token: updated };
 }

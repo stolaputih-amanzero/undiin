@@ -93,6 +93,7 @@ export const authLoginAttempts = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     email: varchar("email", { length: 254 }).notNull(),
+    ipHash: varchar("ip_hash", { length: 64 }),
     succeeded: boolean("succeeded").notNull(),
     attemptedAt: timestamp("attempted_at", { withTimezone: true })
       .notNull()
@@ -101,6 +102,11 @@ export const authLoginAttempts = pgTable(
   (table) => [
     index("auth_login_attempts_email_time_idx").on(
       table.email,
+      table.attemptedAt,
+    ),
+    index("auth_login_attempts_email_ip_time_idx").on(
+      table.email,
+      table.ipHash,
       table.attemptedAt,
     ),
     index("auth_login_attempts_time_idx").on(table.attemptedAt),
@@ -119,6 +125,8 @@ export const events = pgTable(
     status: eventStatusEnum("status").notNull().default("DRAFT"),
     logoUrl: text("logo_url"),
     themeJson: jsonb("theme_json").$type<Record<string, unknown>>(),
+    stageState: jsonb("stage_state").$type<Record<string, unknown>>(),
+    presentationToken: varchar("presentation_token", { length: 64 }),
     createdBy: uuid("created_by"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -342,6 +350,7 @@ export const draws = pgTable(
   (table) => [
     index("draws_session_sequence_idx").on(table.sessionId, table.sequenceNo),
     index("draws_prize_status_idx").on(table.prizeId, table.status),
+    index("draws_prize_slot_status_idx").on(table.prizeSlotId, table.status),
   ],
 );
 
@@ -370,6 +379,7 @@ export const winners = pgTable(
   (table) => [
     uniqueIndex("winners_draw_id_unique").on(table.drawId),
     index("winners_event_status_idx").on(table.eventId, table.status),
+    index("winners_event_coupon_idx").on(table.eventId, table.couponId),
   ],
 );
 

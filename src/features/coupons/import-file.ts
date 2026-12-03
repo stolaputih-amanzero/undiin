@@ -129,7 +129,17 @@ export async function parseCouponFile(
     throw new CouponFileError("File tidak memiliki baris header.");
   }
 
-  const headers = headerRecord.map((value) => value.trim());
+  const headerWidth = headerRecord.reduce(
+    (lastNonEmptyColumn, value, index) =>
+      value.trim() ? index + 1 : lastNonEmptyColumn,
+    0,
+  );
+  if (headerWidth === 0) {
+    throw new CouponFileError("Nama setiap kolom pada header harus diisi.");
+  }
+  const headers = headerRecord
+    .slice(0, headerWidth)
+    .map((value) => value.trim());
   if (headers.some((header) => !header)) {
     throw new CouponFileError("Nama setiap kolom pada header harus diisi.");
   }
@@ -188,7 +198,16 @@ export function inferCouponColumnMapping(
       "nomorku",
       "kupon",
     ],
-    holderName: ["holdername", "name", "nama", "namapeserta"],
+    holderName: [
+      "holdername",
+      "name",
+      "nama",
+      "namapeserta",
+      "namapembeli",
+      "namapemegang",
+      "buyer",
+      "buyername",
+    ],
     phone: ["phone", "phonenumber", "telepon", "telp", "nohp", "handphone"],
     email: ["email", "emailaddress"],
     blockKey: ["block", "blockkey", "blok", "kodeblok"],

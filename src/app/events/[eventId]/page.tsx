@@ -204,7 +204,12 @@ export default async function EventOverviewPage({ params }: Props) {
         </div>
       </div>
 
-      <EventSubnav active="overview" eventId={event.id} status={event.status} />
+      <EventSubnav
+        active="overview"
+        eventId={event.id}
+        presentationToken={event.presentationToken}
+        status={event.status}
+      />
 
       <section className="panel event-readiness-card">
         <div className="panel-heading">

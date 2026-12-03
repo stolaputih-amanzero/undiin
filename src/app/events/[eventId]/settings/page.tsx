@@ -8,6 +8,7 @@ import { AnimationSettingsForm } from "@/features/events/animation-settings-form
 import { DrawStrategyForm } from "@/features/events/draw-strategy-form";
 import { EventForm } from "@/features/events/event-form";
 import { updateEvent } from "@/features/events/actions";
+import { requirePageRole } from "@/lib/auth/require-role";
 import { eventConfigs, events } from "@/db/schema";
 import { db } from "@/lib/db";
 
@@ -36,6 +37,7 @@ function toWibInputValue(date: Date | null): string {
 }
 
 export default async function EventSettingsPage({ params }: Props) {
+  await requirePageRole(["ADMIN", "SUPER_ADMIN"]);
   const { eventId } = await params;
 
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) {

@@ -15,9 +15,15 @@ type Props = {
   eventId: string;
   active: EventTab;
   status?: "DRAFT" | "READY" | "LOCKED" | "RUNNING" | "COMPLETED" | "ARCHIVED";
+  presentationToken?: string | null;
 };
 
-export function EventSubnav({ eventId, active, status }: Props) {
+export function EventSubnav({
+  eventId,
+  active,
+  status,
+  presentationToken,
+}: Props) {
   const canEditSettings = !status || status === "DRAFT" || status === "READY";
   const canOperate = status === "LOCKED" || status === "RUNNING";
   const canPresent =
@@ -99,7 +105,11 @@ export function EventSubnav({ eventId, active, status }: Props) {
           {canPresent && (
             <Link
               className="event-subnav-pill presentation"
-              href={`/presentation/${eventId}`}
+              href={
+                presentationToken
+                  ? `/presentation/${eventId}?token=${encodeURIComponent(presentationToken)}`
+                  : `/presentation/${eventId}`
+              }
               target="_blank"
             >
               <MonitorPlay size={14} />

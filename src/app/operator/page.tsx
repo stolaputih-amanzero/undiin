@@ -3,6 +3,7 @@ import { asc, inArray } from "drizzle-orm";
 import { ArrowRight, CalendarClock, MonitorPlay } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { events } from "@/db/schema";
+import { requirePageRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 
 // Operator bergantung pada session dan state PostgreSQL saat request.
@@ -10,6 +11,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function OperatorPage() {
+  await requirePageRole(["SUPER_ADMIN", "ADMIN", "OPERATOR"]);
   const activeEvents = await db
     .select({
       id: events.id,

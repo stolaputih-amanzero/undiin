@@ -124,8 +124,8 @@ export function WinnersTable({
   async function handleModalUpload(file: File) {
     if (!selectedWinner) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Ukuran foto maksimal 5MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      alert("Ukuran foto maksimal 4 MB.");
       return;
     }
 
@@ -191,6 +191,7 @@ export function WinnersTable({
     );
   }
 
+
   return (
     <>
       <div className="events-table-wrap">
@@ -205,9 +206,8 @@ export function WinnersTable({
               <th>WAKTU FINALISASI</th>
               <th>STRATEGI</th>
               <th>AKSI</th>
-              {eventStatus === "COMPLETED" && canCorrectResults && (
-                <th>KOREKSI</th>
-              )}
+              {(eventStatus === "COMPLETED" || eventStatus === "RUNNING") &&
+                canCorrectResults && <th>UNDIAN ULANG</th>}
             </tr>
           </thead>
           <tbody>
@@ -271,14 +271,15 @@ export function WinnersTable({
                     <span>Detail</span>
                   </button>
                 </td>
-                {eventStatus === "COMPLETED" && canCorrectResults && (
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <VoidWinnerForm
-                      eventId={eventId}
-                      winnerId={winner.id}
-                    />
-                  </td>
-                )}
+                {(eventStatus === "COMPLETED" || eventStatus === "RUNNING") &&
+                  canCorrectResults && (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <VoidWinnerForm
+                        eventId={eventId}
+                        winnerId={winner.id}
+                      />
+                    </td>
+                  )}
               </tr>
             ))}
           </tbody>
@@ -616,4 +617,3 @@ export function WinnersTable({
     </>
   );
 }
-

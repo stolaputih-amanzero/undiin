@@ -35,7 +35,7 @@ const mappingSchema = z
   .strict();
 
 const blockModeSchema = z.enum(["none", "column", "automatic"]);
-const maxFileSize = 5 * 1024 * 1024;
+const maxFileSize = 4 * 1024 * 1024;
 
 function isEditableStatus(status: string) {
   return status === "DRAFT" || status === "READY";
@@ -87,7 +87,7 @@ export async function POST(
   }
   if (file.size > maxFileSize) {
     return Response.json(
-      { error: "Ukuran file maksimal 5 MB." },
+      { error: "Ukuran file maksimal 4 MB." },
       { status: 413 },
     );
   }

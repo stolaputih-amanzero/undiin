@@ -106,7 +106,12 @@ export default async function EventResultsPage({ params }: Props) {
         </div>
       </div>
 
-      <EventSubnav active="results" eventId={event.id} status={event.status} />
+      <EventSubnav
+        active="results"
+        eventId={event.id}
+        presentationToken={event.presentationToken}
+        status={event.status}
+      />
 
       <section aria-label="Ringkasan hasil" className="results-summary">
         <article className="panel results-summary-card">

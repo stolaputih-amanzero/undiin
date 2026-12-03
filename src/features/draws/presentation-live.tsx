@@ -30,9 +30,14 @@ type PresentationSnapshot = NonNullable<
 type Props = {
   eventId: string;
   initialSnapshot: PresentationSnapshot;
+  presentationToken?: string | null;
 };
 
-export function PresentationLive({ eventId, initialSnapshot }: Props) {
+export function PresentationLive({
+  eventId,
+  initialSnapshot,
+  presentationToken,
+}: Props) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [completedDrawIds, setCompletedDrawIds] = useState<Set<string>>(() => {
     const set = new Set<string>();
@@ -64,12 +69,31 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
     }
   }, []);
 
+  const etagRef = useRef<string | null>(null);
+
   const refresh = useCallback(
     async (signal: AbortSignal) => {
-      const response = await fetch(`/api/events/${eventId}/presentation`, {
+      const endpoint = presentationToken
+        ? `/api/events/${eventId}/presentation?token=${encodeURIComponent(presentationToken)}`
+        : `/api/events/${eventId}/presentation`;
+      const headers: HeadersInit = {};
+      if (etagRef.current) {
+        headers["If-None-Match"] = etagRef.current;
+      }
+
+      const response = await fetch(endpoint, {
         cache: "no-store",
+        headers,
         signal,
       });
+      if (response.status === 304) {
+        setSyncError(null);
+        return;
+      }
+      const nextEtag = response.headers.get("ETag");
+      if (nextEtag) {
+        etagRef.current = nextEtag;
+      }
       const body = (await response.json()) as
         | PresentationSnapshot
         | { error?: string };
@@ -84,7 +108,7 @@ export function PresentationLive({ eventId, initialSnapshot }: Props) {
       setSnapshot(nextSnapshot);
       setSyncError(null);
     },
-    [eventId],
+    [eventId, presentationToken],
   );
 
   useEffect(() => {

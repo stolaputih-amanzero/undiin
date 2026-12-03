@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { db } from "../lib/db";
 import {
   auditLogs,
@@ -800,19 +800,20 @@ export async function executeDrawInTransaction(
     },
   });
 
-  const activeSlotDrawStatuses = [
-    "REQUESTED",
-    "SELECTED",
-    "CONFIRMED",
-    "FINALIZED",
-  ] as const;
   const [slotUse] = await tx
     .select({ id: draws.id })
     .from(draws)
+    .leftJoin(winners, eq(winners.drawId, draws.id))
     .where(
       and(
         eq(draws.prizeSlotId, resolvedSlot.slotId),
-        inArray(draws.status, activeSlotDrawStatuses),
+        or(
+          inArray(draws.status, ["REQUESTED", "SELECTED", "CONFIRMED"]),
+          and(
+            eq(draws.status, "FINALIZED"),
+            or(isNull(winners.id), eq(winners.status, "CONFIRMED")),
+          ),
+        ),
       ),
     )
     .limit(1);
@@ -856,11 +857,15 @@ export async function executeDrawInTransaction(
   const rejectedSlotCouponRows = await tx
     .select({ couponId: draws.couponId })
     .from(draws)
+    .leftJoin(winners, eq(winners.drawId, draws.id))
     .where(
       and(
         eq(draws.prizeSlotId, resolvedSlot.slotId),
-        eq(draws.status, "REJECTED"),
         isNotNull(draws.couponId),
+        or(
+          eq(draws.status, "REJECTED"),
+          and(eq(draws.status, "FINALIZED"), eq(winners.status, "VOID")),
+        ),
       ),
     );
 

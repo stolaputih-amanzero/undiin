@@ -64,6 +64,13 @@
       "when": 1793904019350,
       "tag": "0008_sad_dagger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796321588961,
+      "tag": "0009_thankful_amazoness",
+      "breakpoints": true
     }
   ]
 }

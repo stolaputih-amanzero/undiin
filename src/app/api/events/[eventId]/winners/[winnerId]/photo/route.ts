@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { auditLogs, events, winners } from "@/db/schema";
 import { requireRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { winners } from "@/db/schema";
+import { detectSafeImageFormat } from "@/lib/image-validation";
 import { deletePublicImage, uploadPublicImage } from "@/lib/storage";
 
 type RouteContext = {
@@ -9,17 +11,12 @@ type RouteContext = {
 };
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const allowedMimeTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (aman untuk batas payload Vercel)
 
 export async function POST(request: Request, { params }: RouteContext) {
+  let actor: Awaited<ReturnType<typeof requireRole>>;
   try {
-    await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
+    actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   } catch {
     return Response.json(
       { error: "Tidak memiliki izin mengunggah foto dokumentasi." },
@@ -35,10 +32,14 @@ export async function POST(request: Request, { params }: RouteContext) {
     );
   }
 
-  // Ensure winner exists and belongs to this event
   const [existingWinner] = await db
-    .select({ id: winners.id })
+    .select({
+      id: winners.id,
+      photoUrl: winners.photoUrl,
+      eventStatus: events.status,
+    })
     .from(winners)
+    .innerJoin(events, eq(winners.eventId, events.id))
     .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)))
     .limit(1);
 
@@ -46,6 +47,13 @@ export async function POST(request: Request, { params }: RouteContext) {
     return Response.json(
       { error: "Data pemenang tidak ditemukan." },
       { status: 404 },
+    );
+  }
+
+  if (existingWinner.eventStatus === "ARCHIVED") {
+    return Response.json(
+      { error: "Acara sudah diarsipkan dan bersifat baca-saja (read-only)." },
+      { status: 409 },
     );
   }
 
@@ -58,7 +66,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   const file = formData.get("file");
-  if (!file || !(file instanceof File)) {
+  if (!file || !(file instanceof File) || file.size === 0) {
     return Response.json(
       { error: "Pilih file foto pemenang untuk diunggah." },
       { status: 400 },
@@ -67,44 +75,57 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   if (file.size > MAX_FILE_SIZE) {
     return Response.json(
-      { error: "Ukuran file maksimal adalah 4MB." },
-      { status: 400 },
-    );
-  }
-
-  if (!allowedMimeTypes.has(file.type)) {
-    return Response.json(
-      { error: "Format foto harus JPG, PNG, atau WebP." },
+      { error: "Ukuran file maksimal adalah 4 MB." },
       { status: 400 },
     );
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const extension =
-    file.name.split(".").pop()?.toLowerCase() ||
-    file.type.split("/")[1] ||
-    "webp";
-  const sanitizedExt = extension.replace(/[^a-z0-9]/g, "");
-  const filename = `winner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${sanitizedExt}`;
+  const detected = detectSafeImageFormat(buffer, { allowGif: false });
+  if (!detected) {
+    return Response.json(
+      { error: "Format foto harus berupa file asli JPG, PNG, atau WebP." },
+      { status: 400 },
+    );
+  }
+
+  const filename = `winner-${Date.now()}-${randomBytes(4).toString("hex")}.${detected.ext}`;
 
   const photoUrl = await uploadPublicImage({
     folder: "winners",
     filename,
     buffer,
-    contentType: file.type,
+    contentType: detected.mime,
   });
 
-  await db
-    .update(winners)
-    .set({ photoUrl })
-    .where(eq(winners.id, winnerId));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(winners)
+      .set({ photoUrl })
+      .where(eq(winners.id, winnerId));
+
+    await tx.insert(auditLogs).values({
+      eventId,
+      actorId: actor.id,
+      action: "WINNER_PHOTO_UPDATED",
+      entityType: "winner",
+      entityId: winnerId,
+      beforeJson: { photoUrl: existingWinner.photoUrl },
+      afterJson: { photoUrl },
+    });
+  });
+
+  if (existingWinner.photoUrl && existingWinner.photoUrl !== photoUrl) {
+    await deletePublicImage(existingWinner.photoUrl);
+  }
 
   return Response.json({ success: true, photoUrl });
 }
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
+  let actor: Awaited<ReturnType<typeof requireRole>>;
   try {
-    await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
+    actor = await requireRole(["ADMIN", "SUPER_ADMIN", "OPERATOR"]);
   } catch {
     return Response.json(
       { error: "Tidak memiliki izin menghapus foto dokumentasi." },
@@ -121,18 +142,48 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   }
 
   const [existing] = await db
-    .select({ photoUrl: winners.photoUrl })
+    .select({
+      id: winners.id,
+      photoUrl: winners.photoUrl,
+      eventStatus: events.status,
+    })
     .from(winners)
+    .innerJoin(events, eq(winners.eventId, events.id))
     .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)))
     .limit(1);
 
-  await db
-    .update(winners)
-    .set({ photoUrl: null })
-    .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)));
+  if (!existing) {
+    return Response.json(
+      { error: "Data pemenang tidak ditemukan." },
+      { status: 404 },
+    );
+  }
 
-  await deletePublicImage(existing?.photoUrl);
+  if (existing.eventStatus === "ARCHIVED") {
+    return Response.json(
+      { error: "Acara sudah diarsipkan dan bersifat baca-saja (read-only)." },
+      { status: 409 },
+    );
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(winners)
+      .set({ photoUrl: null })
+      .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)));
+
+    await tx.insert(auditLogs).values({
+      eventId,
+      actorId: actor.id,
+      action: "WINNER_PHOTO_REMOVED",
+      entityType: "winner",
+      entityId: winnerId,
+      beforeJson: { photoUrl: existing.photoUrl },
+      afterJson: { photoUrl: null },
+    });
+  });
+
+  await deletePublicImage(existing.photoUrl);
 
   return Response.json({ success: true, photoUrl: null });
 }
-
