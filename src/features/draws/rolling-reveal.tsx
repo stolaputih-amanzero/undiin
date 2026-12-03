@@ -15,17 +15,17 @@ type Props = {
 const REEL_ROTATIONS = 5;
 const TUMBLER_DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-// Non-linear per-step durations (ms) from left to right:
-// Fast opening digits eliminate blocks immediately, while the final digit
-// stretches out for maximum crowd adrenaline & MC interaction.
-const BASE_STEP_DURATIONS_MS = [1300, 1800, 2500, 4000, 4600, 5000];
-
-function getTierMultiplier(tier?: number | null): number {
-  if (tier === 1) return 1.25;
-  if (tier === 2) return 1.12;
-  if (tier === 3) return 1.06;
-  return 1.0;
-}
+// Wide non-linear per-step durations (ms) from left to right by Prize Tier:
+// - Tier 4+ (Hiburan): ~6.8s (snappy for bulk prizes)
+// - Tier 3 (Madya): ~9.5s
+// - Tier 2 (Utama 2): ~12.5s
+// - Tier 1 (Grand Prize / Utama 1): ~15.6s (6.8s on final digit!)
+const TIER_STEP_DURATIONS_MS: Record<number, number[]> = {
+  1: [1900, 2700, 4200, 6800, 7200],
+  2: [1500, 2200, 3200, 5600, 6000],
+  3: [1200, 1700, 2400, 4200, 4600],
+  4: [900, 1200, 1700, 3000, 3400],
+};
 
 export function getReelStepIntervalMs(
   stepIndex: number,
@@ -35,20 +35,19 @@ export function getReelStepIntervalMs(
   if (mode === "recovery") return 0;
   if (mode === "operator") return 500;
 
-  const base =
-    BASE_STEP_DURATIONS_MS[
-      Math.min(stepIndex, BASE_STEP_DURATIONS_MS.length - 1)
-    ] ?? 5000;
-  return Math.round((base * getTierMultiplier(tier)) / 50) * 50;
+  const bucket =
+    tier === 1 ? 1 : tier === 2 ? 2 : tier === 3 ? 3 : 4;
+  const steps = TIER_STEP_DURATIONS_MS[bucket] ?? TIER_STEP_DURATIONS_MS[4];
+  return steps[Math.min(stepIndex, steps.length - 1)] ?? steps[steps.length - 1];
 }
 
 /**
  * Calculates cumulative reel stop timestamp per digit from left to right
- * using non-linear dramatic escalation:
- * - Default / Tier 4+ (4 digits): 1.3s -> 3.1s -> 5.6s -> 9.6s (4.0s final climax)
- * - Tier 3 (4 digits): 1.4s -> 3.3s -> 5.95s -> 10.2s
- * - Tier 2 (4 digits): 1.45s -> 3.45s -> 6.25s -> 10.75s
- * - Tier 1 Grand Prize (4 digits): 1.65s -> 3.9s -> 7.05s -> 12.05s (5.0s final climax)
+ * with wide contrast between Prize Tiers:
+ * - Tier 4+ / Hiburan (4 digits): 0.9s -> 2.1s -> 3.8s -> 6.8s
+ * - Tier 3 / Madya (4 digits): 1.2s -> 2.9s -> 5.3s -> 9.5s
+ * - Tier 2 / Utama 2 (4 digits): 1.5s -> 3.7s -> 6.9s -> 12.5s
+ * - Tier 1 / Grand Prize (4 digits): 1.9s -> 4.6s -> 8.8s -> 15.6s
  * - Operator mode: 500ms per digit for quick operator verification
  */
 export function getReelStopDurationMs(
@@ -147,10 +146,11 @@ export function RollingReveal({
       const stopDuration = getReelStopDurationMs(stepIndex, mode, tier);
       const isLastStep = stepIndex === numericIndices.length - 1;
 
-      // Trigger final dramatic deceleration phase ~1.4s before the last digit locks
+      // Trigger final dramatic deceleration phase before the last digit locks
+      // Scales up to ~2.2s on Grand Prize Tier 1 for maximum suspense!
       if (mode === "full" && isLastStep) {
         const finalInterval = getReelStepIntervalMs(stepIndex, mode, tier);
-        const decelLead = Math.min(1450, Math.floor(finalInterval * 0.42));
+        const decelLead = Math.min(2200, Math.floor(finalInterval * 0.4));
         const decelAt = Math.max(0, stopDuration - decelLead);
         const decelT = window.setTimeout(() => {
           setFinalDecelerating(true);

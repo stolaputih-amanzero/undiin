@@ -9,35 +9,35 @@ describe("rolling reveal", () => {
   });
 
   it("stops presentation reels left-to-right with non-linear dramatic escalation", () => {
-    // Default pace: fast opening digits, long suspenseful final digit (~9.6s for 4 digits)
+    // Default / Tier 4+ (Hiburan): snappy ~6.8s for 4 digits
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([1300, 3100, 5600, 9600]);
+    ).toEqual([900, 2100, 3800, 6800]);
     expect(
       [0, 1, 2, 3, 4].map((index) => getReelStopDurationMs(index, "full")),
-    ).toEqual([1300, 3100, 5600, 9600, 14200]);
+    ).toEqual([900, 2100, 3800, 6800, 10200]);
   });
 
-  it("makes smaller tier numbers dramatically more suspenseful with longer rolling delays", () => {
-    // Tier 1 (Grand Prize): 1.25x non-linear escalation (4 digits = 12.05s, 5.0s final climax)
+  it("makes smaller tier numbers dramatically more suspenseful with wide duration contrast", () => {
+    // Tier 1 (Grand Prize / Utama 1): 15.6s for 4 digits (6.8s final climax!)
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 1)),
-    ).toEqual([1650, 3900, 7050, 12050]);
+    ).toEqual([1900, 4600, 8800, 15600]);
 
-    // Tier 2 (Hadiah Utama): 1.12x escalation
+    // Tier 2 (Hadiah Utama 2): 12.5s for 4 digits
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 2)),
-    ).toEqual([1450, 3450, 6250, 10750]);
+    ).toEqual([1500, 3700, 6900, 12500]);
 
-    // Tier 3 (Hadiah Madya): 1.06x escalation
+    // Tier 3 (Hadiah Madya): 9.5s for 4 digits
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 3)),
-    ).toEqual([1400, 3300, 5950, 10200]);
+    ).toEqual([1200, 2900, 5300, 9500]);
 
-    // Tier 4+ (Hadiah Hiburan): 1.0x base escalation
+    // Tier 4+ (Hadiah Hiburan): 6.8s for 4 digits
     expect(
       [0, 1, 2, 3].map((index) => getReelStopDurationMs(index, "full", 4)),
-    ).toEqual([1300, 3100, 5600, 9600]);
+    ).toEqual([900, 2100, 3800, 6800]);
   });
 
   it("keeps the operator reveal short and recovery static", () => {

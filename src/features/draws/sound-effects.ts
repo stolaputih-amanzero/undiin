@@ -25,6 +25,40 @@ interface MasterBus {
 
 let cachedBus: MasterBus | null = null;
 let cachedNoiseBuffer: AudioBuffer | null = null;
+const preloadedAudioUrls = new Set<string>();
+let activeFanfareAudio: HTMLAudioElement | null = null;
+
+/**
+ * Preloads custom studio MP3/WAV/OGG stage audio tracks into browser cache
+ * so playback triggers with zero network lag during live draws.
+ */
+export function preloadStageAudio(urls: Array<string | null | undefined>): void {
+  if (typeof window === "undefined") return;
+  for (const url of urls) {
+    if (!url || preloadedAudioUrls.has(url)) continue;
+    try {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.src = url;
+      audio.load();
+      preloadedAudioUrls.add(url);
+    } catch {
+      // Ignore preload errors
+    }
+  }
+}
+
+export function stopActiveFanfare(): void {
+  if (activeFanfareAudio) {
+    try {
+      activeFanfareAudio.pause();
+      activeFanfareAudio.currentTime = 0;
+    } catch {
+      // Ignore
+    }
+    activeFanfareAudio = null;
+  }
+}
 
 export function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -159,12 +193,81 @@ export interface RollingTensionController {
  */
 export function startRollingTensionSound(
   tier?: number | null,
+  customUrl?: string | null,
 ): RollingTensionController {
   const noop: RollingTensionController = {
     escalate: () => {},
     finalSuspense: () => {},
     stop: () => {},
   };
+
+  // Hybrid Studio Audio Mode: play custom uploaded MP3/WAV/OGG track if configured
+  if (typeof window !== "undefined" && customUrl) {
+    try {
+      const audio = new Audio(customUrl);
+      audio.loop = true;
+      audio.volume = 0.78;
+      audio.playbackRate = 1.0;
+
+      let stopped = false;
+      let fadeTimer: number | undefined;
+      let fallbackController: RollingTensionController | null = null;
+
+      audio.play().catch(() => {
+        if (!stopped) {
+          fallbackController = startRollingTensionSound(tier, null);
+        }
+      });
+
+      return {
+        escalate: (stepIndex: number, totalDigits: number) => {
+          if (fallbackController) {
+            fallbackController.escalate(stepIndex, totalDigits);
+            return;
+          }
+          if (stopped) return;
+          const ratio =
+            totalDigits > 1 ? Math.min(1, (stepIndex + 1) / totalDigits) : 1;
+          audio.volume = Math.min(1, 0.78 + ratio * 0.22);
+        },
+        finalSuspense: () => {
+          if (fallbackController) {
+            fallbackController.finalSuspense();
+            return;
+          }
+          if (stopped) return;
+          audio.volume = 1.0;
+          try {
+            audio.playbackRate = 1.06;
+          } catch {
+            // Some browsers restrict playbackRate
+          }
+        },
+        stop: () => {
+          if (stopped) return;
+          stopped = true;
+          if (fallbackController) {
+            fallbackController.stop();
+            fallbackController = null;
+          }
+          if (fadeTimer !== undefined) window.clearInterval(fadeTimer);
+          // Quick 140ms smooth fade-out before pausing
+          const step = () => {
+            if (audio.volume > 0.12) {
+              audio.volume = Math.max(0, audio.volume - 0.22);
+            } else {
+              if (fadeTimer !== undefined) window.clearInterval(fadeTimer);
+              audio.pause();
+              audio.currentTime = 0;
+            }
+          };
+          fadeTimer = window.setInterval(step, 30);
+        },
+      };
+    } catch {
+      // Fall through to built-in synthesizer
+    }
+  }
 
   try {
     const ctx = getAudioContext();
@@ -464,7 +567,28 @@ export function playReelTickSound(
   digitIndex = 0,
   totalDigits = 4,
   tier?: number | null,
+  customUrl?: string | null,
 ): void {
+  // Hybrid Studio Audio Mode: play custom uploaded digit-lock slam if configured
+  if (typeof window !== "undefined" && customUrl) {
+    try {
+      const audio = new Audio(customUrl);
+      audio.volume = 0.95;
+      // Subtle ascending pitch across locked digits for musical tension
+      try {
+        audio.playbackRate = Math.min(1.22, 0.96 + digitIndex * 0.05);
+      } catch {
+        // Ignore if unsupported
+      }
+      audio.play().catch(() => {
+        playReelTickSound(digitIndex, totalDigits, tier, null);
+      });
+      return;
+    } catch {
+      // Fall through to built-in synthesizer
+    }
+  }
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -563,7 +687,35 @@ export function playReelTickSound(
 export function playOrchestralFanfare(
   onEnded?: () => void,
   tier?: number | null,
+  customUrl?: string | null,
 ): void {
+  // Hybrid Studio Audio Mode: play custom uploaded victory fanfare MP3/WAV if configured
+  if (typeof window !== "undefined" && customUrl) {
+    try {
+      stopActiveFanfare();
+      const audio = new Audio(customUrl);
+      audio.volume = 1.0;
+      activeFanfareAudio = audio;
+      if (onEnded) {
+        audio.onended = () => {
+          if (activeFanfareAudio === audio) {
+            activeFanfareAudio = null;
+          }
+          onEnded();
+        };
+      }
+      audio.play().catch(() => {
+        if (activeFanfareAudio === audio) {
+          activeFanfareAudio = null;
+        }
+        playOrchestralFanfare(onEnded, tier, null);
+      });
+      return;
+    } catch {
+      // Fall through to built-in synthesizer
+    }
+  }
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;

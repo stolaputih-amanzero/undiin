@@ -416,6 +416,7 @@ export async function saveAnimationSettings(
 
     const before = config.animationConfig;
     const animationConfig = {
+      ...before,
       revealMode: "LEFT_TO_RIGHT",
       soundEnabled,
       confettiEnabled,

@@ -753,11 +753,26 @@ export async function getEventForPresentation(eventId: string) {
     soundEnabled?: boolean;
     confettiEnabled?: boolean;
     revealMode?: string;
+    rollingAudioUrl?: string | null;
+    lockAudioUrl?: string | null;
+    fanfareAudioUrl?: string | null;
   };
   const animationConfig = {
     soundEnabled: rawAnimation.soundEnabled ?? true,
     confettiEnabled: rawAnimation.confettiEnabled ?? true,
     revealMode: rawAnimation.revealMode ?? "LEFT_TO_RIGHT",
+    rollingAudioUrl:
+      typeof rawAnimation.rollingAudioUrl === "string"
+        ? rawAnimation.rollingAudioUrl
+        : null,
+    lockAudioUrl:
+      typeof rawAnimation.lockAudioUrl === "string"
+        ? rawAnimation.lockAudioUrl
+        : null,
+    fanfareAudioUrl:
+      typeof rawAnimation.fanfareAudioUrl === "string"
+        ? rawAnimation.fanfareAudioUrl
+        : null,
   };
 
   return {

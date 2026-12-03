@@ -7,13 +7,24 @@ import {
   CheckCircle2,
   Loader2,
   Monitor,
+  Music,
+  Play,
   Sparkles,
+  Square,
+  Trash2,
+  Upload,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { saveAnimationSettings } from "./actions";
 import type { EventFormState } from "./form-schema";
-import { playOrchestralFanfare } from "../draws/sound-effects";
+import {
+  playOrchestralFanfare,
+  playReelTickSound,
+  startRollingTensionSound,
+  stopActiveFanfare,
+  type RollingTensionController,
+} from "../draws/sound-effects";
 
 const initialState: EventFormState = {};
 
@@ -222,14 +233,47 @@ function ConfettiCanvasPreview({ onClose }: { onClose: () => void }) {
   );
 }
 
+type AudioSlot = "rolling" | "lock" | "fanfare";
+
+const AUDIO_SLOTS: Array<{
+  slot: AudioSlot;
+  title: string;
+  description: string;
+}> = [
+  {
+    slot: "rolling",
+    title: "Audio Rolling / Drumroll",
+    description:
+      "Diputar selama angka berputar (rekomendasi: MP3 snare drumroll / cinema suspense loop).",
+  },
+  {
+    slot: "lock",
+    title: "Audio Kunci Digit",
+    description:
+      "Efek hantaman tiap kali 1 digit berhenti (rekomendasi: MP3 cinema boom / vault slam 0,5–1 dtk).",
+  },
+  {
+    slot: "fanfare",
+    title: "Audio Fanfare Kemenangan",
+    description:
+      "Diputar saat seluruh angka terbuka (rekomendasi: MP3 orkestra fanfare + sorak tepuk tangan).",
+  },
+];
+
 export function AnimationSettingsForm({
   eventId,
   soundEnabled,
   confettiEnabled,
+  initialRollingAudioUrl = null,
+  initialLockAudioUrl = null,
+  initialFanfareAudioUrl = null,
 }: {
   eventId: string;
   soundEnabled: boolean;
   confettiEnabled: boolean;
+  initialRollingAudioUrl?: string | null;
+  initialLockAudioUrl?: string | null;
+  initialFanfareAudioUrl?: string | null;
 }) {
   const [state, formAction, pending] = useActionState(
     saveAnimationSettings,
@@ -241,10 +285,148 @@ export function AnimationSettingsForm({
   const [testingSound, setTestingSound] = useState(false);
   const [testingConfetti, setTestingConfetti] = useState(false);
 
-  // Synthesize a dramatic, majestic orchestral fanfare via Web Audio API
+  const [audioUrls, setAudioUrls] = useState<Record<AudioSlot, string | null>>({
+    rolling: initialRollingAudioUrl,
+    lock: initialLockAudioUrl,
+    fanfare: initialFanfareAudioUrl,
+  });
+  const [uploadingSlot, setUploadingSlot] = useState<AudioSlot | null>(null);
+  const [playingSlot, setPlayingSlot] = useState<AudioSlot | null>(null);
+  const [audioFeedback, setAudioFeedback] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+  const rollingPreviewRef = useRef<RollingTensionController | null>(null);
+  const rollingPreviewTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      rollingPreviewRef.current?.stop();
+      stopActiveFanfare();
+      if (rollingPreviewTimerRef.current !== undefined) {
+        window.clearTimeout(rollingPreviewTimerRef.current);
+      }
+    };
+  }, []);
+
+  const stopAllPreviews = () => {
+    rollingPreviewRef.current?.stop();
+    rollingPreviewRef.current = null;
+    stopActiveFanfare();
+    if (rollingPreviewTimerRef.current !== undefined) {
+      window.clearTimeout(rollingPreviewTimerRef.current);
+      rollingPreviewTimerRef.current = undefined;
+    }
+    setPlayingSlot(null);
+    setTestingSound(false);
+  };
+
+  // Play fanfare preview (custom MP3 if uploaded, else built-in synth)
   const handleTestSound = () => {
+    stopAllPreviews();
     setTestingSound(true);
-    playOrchestralFanfare(() => setTestingSound(false));
+    playOrchestralFanfare(
+      () => setTestingSound(false),
+      1,
+      audioUrls.fanfare,
+    );
+  };
+
+  const handlePreviewSlot = (slot: AudioSlot) => {
+    if (playingSlot === slot) {
+      stopAllPreviews();
+      return;
+    }
+    stopAllPreviews();
+    setPlayingSlot(slot);
+
+    if (slot === "rolling") {
+      rollingPreviewRef.current = startRollingTensionSound(1, audioUrls.rolling);
+      rollingPreviewTimerRef.current = window.setTimeout(() => {
+        rollingPreviewRef.current?.stop();
+        rollingPreviewRef.current = null;
+        setPlayingSlot(null);
+      }, 4500);
+      return;
+    }
+    if (slot === "lock") {
+      playReelTickSound(3, 4, 1, audioUrls.lock);
+      rollingPreviewTimerRef.current = window.setTimeout(() => {
+        setPlayingSlot(null);
+      }, 900);
+      return;
+    }
+    playOrchestralFanfare(
+      () => setPlayingSlot(null),
+      1,
+      audioUrls.fanfare,
+    );
+  };
+
+  const handleUploadAudio = async (slot: AudioSlot, file: File) => {
+    setUploadingSlot(slot);
+    setAudioFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append("slot", slot);
+      formData.append("file", file);
+      const res = await fetch(`/api/events/${eventId}/audio`, {
+        method: "POST",
+        body: formData,
+      });
+      const body = (await res.json()) as {
+        audioUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !body.audioUrl) {
+        throw new Error(body.error || "Gagal mengunggah file audio.");
+      }
+      setAudioUrls((prev) => ({ ...prev, [slot]: body.audioUrl ?? null }));
+      setAudioFeedback({
+        type: "success",
+        text: `Audio kustom (${slot}) berhasil diunggah dan langsung aktif di Big Screen.`,
+      });
+    } catch (cause) {
+      setAudioFeedback({
+        type: "error",
+        text:
+          cause instanceof Error
+            ? cause.message
+            : "Gagal mengunggah file audio.",
+      });
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveAudio = async (slot: AudioSlot) => {
+    setUploadingSlot(slot);
+    setAudioFeedback(null);
+    stopAllPreviews();
+    try {
+      const res = await fetch(`/api/events/${eventId}/audio?slot=${slot}`, {
+        method: "DELETE",
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(body.error || "Gagal menghapus file audio.");
+      }
+      setAudioUrls((prev) => ({ ...prev, [slot]: null }));
+      setAudioFeedback({
+        type: "success",
+        text: `Slot audio (${slot}) dikembalikan ke audio bawaan sistem.`,
+      });
+    } catch (cause) {
+      setAudioFeedback({
+        type: "error",
+        text:
+          cause instanceof Error
+            ? cause.message
+            : "Gagal menghapus file audio.",
+      });
+    } finally {
+      setUploadingSlot(null);
+    }
   };
 
   return (
@@ -371,14 +553,119 @@ export function AnimationSettingsForm({
         />
       </div>
 
+      {/* Feature 2b: Custom Studio Stage Audio Upload */}
+      <div className="settings-audio-studio-card">
+        <div className="settings-preview-header">
+          <div className="settings-preview-title">
+            <Music size={17} />
+            <span>Audio Panggung Kustom (MP3 / WAV / OGG / M4A)</span>
+          </div>
+          <span className="settings-preview-tag">Maks. 10 MB / Slot</span>
+        </div>
+        <p className="settings-audio-studio-hint">
+          Unggah rekaman audio studio asli (misal <em>drumroll</em> asli, efek <em>boom</em>, atau <em>fanfare</em> + sorak penonton) agar suara Big Screen sekelas acara TV/Gala. Slot yang kosong otomatis menggunakan audio bawaan.
+        </p>
+
+        <div className="settings-audio-slot-list">
+          {AUDIO_SLOTS.map(({ slot, title, description }) => {
+            const currentUrl = audioUrls[slot];
+            const isUploading = uploadingSlot === slot;
+            const isPlaying = playingSlot === slot;
+            return (
+              <div className="settings-audio-slot-row" key={slot}>
+                <div className="settings-audio-slot-info">
+                  <div className="settings-feature-title-row">
+                    <strong>{title}</strong>
+                    <span
+                      className={`status-pill ${
+                        currentUrl ? "status-active" : "status-inactive"
+                      }`}
+                    >
+                      <span />
+                      {currentUrl ? "Audio Kustom Aktif" : "Audio Bawaan"}
+                    </span>
+                  </div>
+                  <small>{description}</small>
+                </div>
+
+                <div className="settings-audio-slot-actions">
+                  <button
+                    className="button button-quiet button-xs"
+                    disabled={isUploading}
+                    onClick={() => handlePreviewSlot(slot)}
+                    type="button"
+                  >
+                    {isPlaying ? <Square size={12} /> : <Play size={12} />}
+                    {isPlaying ? "Stop" : "Uji"}
+                  </button>
+
+                  <label className="button button-quiet button-xs settings-audio-upload-label">
+                    {isUploading ? (
+                      <Loader2 className="spin" size={12} />
+                    ) : (
+                      <Upload size={12} />
+                    )}
+                    <span>{currentUrl ? "Ganti MP3" : "Unggah MP3"}</span>
+                    <input
+                      accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                      disabled={isUploading}
+                      hidden
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        if (picked) {
+                          void handleUploadAudio(slot, picked);
+                        }
+                        e.target.value = "";
+                      }}
+                      type="file"
+                    />
+                  </label>
+
+                  {currentUrl && (
+                    <button
+                      aria-label={`Hapus ${title}`}
+                      className="button button-quiet button-xs settings-audio-remove-btn"
+                      disabled={isUploading}
+                      onClick={() => void handleRemoveAudio(slot)}
+                      title="Hapus dan kembalikan ke audio bawaan"
+                      type="button"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {audioFeedback && (
+          <div
+            className={
+              audioFeedback.type === "error"
+                ? "settings-alert-error"
+                : "settings-alert-success"
+            }
+            role={audioFeedback.type === "error" ? "alert" : "status"}
+          >
+            {audioFeedback.type === "error" ? (
+              <AlertCircle size={16} />
+            ) : (
+              <CheckCircle2 size={16} />
+            )}
+            <span>{audioFeedback.text}</span>
+          </div>
+        )}
+      </div>
+
       {/* Feature 3: Big Screen Presentation Mode Preview */}
       <div className="settings-presentation-preview-card">
         <div className="settings-preview-header">
           <div className="settings-preview-title">
             <Monitor size={17} />
-            <span>Mode Tampilan Layar Panggung (Big Screen)</span>
+            <span>Mode Tampilan &amp; Durasi Putaran per Tier</span>
           </div>
-          <span className="settings-preview-tag">Rolling Reveal Digit</span>
+          <span className="settings-preview-tag">Kiri ke Kanan · Non-Linear</span>
         </div>
 
         <div className="settings-preview-stage">
@@ -388,10 +675,27 @@ export function AnimationSettingsForm({
             <span className="settings-reel-chip lock">4</span>
             <span className="settings-reel-chip active">2</span>
             <span className="settings-reel-chip rolling">?</span>
-            <span className="settings-reel-chip rolling">?</span>
+          </div>
+          <div className="settings-tier-pace-grid">
+            <div className="settings-tier-pace-chip tier-1">
+              <span>Tier 1 · Grand Prize</span>
+              <strong>15,6 dtk</strong>
+            </div>
+            <div className="settings-tier-pace-chip tier-2">
+              <span>Tier 2 · Utama 2</span>
+              <strong>12,5 dtk</strong>
+            </div>
+            <div className="settings-tier-pace-chip tier-3">
+              <span>Tier 3 · Madya</span>
+              <strong>9,5 dtk</strong>
+            </div>
+            <div className="settings-tier-pace-chip tier-4">
+              <span>Tier 4+ · Hiburan</span>
+              <strong>6,8 dtk</strong>
+            </div>
           </div>
           <p className="settings-preview-caption">
-            Digit diundi berputar dari <strong>kiri ke kanan</strong> secara dramatis. Pengaturan animasi ini murni pengalaman visual/audio penonton, tanpa mengubah algoritma pemilihan kupon.
+            Digit dibuka dari <strong>kiri ke kanan</strong> dengan ritme makin belakang makin menegangkan dan melambat di digit terakhir. Hadiah Utama 1 (Tier 1) otomatis berputar paling lambat dan dramatis.
           </p>
         </div>
       </div>

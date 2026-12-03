@@ -179,6 +179,21 @@ export default async function EventSettingsPage({ params }: Props) {
         <AnimationSettingsForm
           confettiEnabled={config?.animationConfig.confettiEnabled !== false}
           eventId={event.id}
+          initialFanfareAudioUrl={
+            typeof config?.animationConfig.fanfareAudioUrl === "string"
+              ? config.animationConfig.fanfareAudioUrl
+              : null
+          }
+          initialLockAudioUrl={
+            typeof config?.animationConfig.lockAudioUrl === "string"
+              ? config.animationConfig.lockAudioUrl
+              : null
+          }
+          initialRollingAudioUrl={
+            typeof config?.animationConfig.rollingAudioUrl === "string"
+              ? config.animationConfig.rollingAudioUrl
+              : null
+          }
           soundEnabled={config?.animationConfig.soundEnabled !== false}
         />
       </section>

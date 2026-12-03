@@ -20,6 +20,7 @@ import {
   getAudioContext,
   playOrchestralFanfare,
   playReelTickSound,
+  preloadStageAudio,
   startRollingTensionSound,
   type RollingTensionController,
 } from "./sound-effects";
@@ -383,7 +384,11 @@ export function PresentationLive({
       triggerConfetti();
       setRevealFlashKey((prev) => prev + 1);
       if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-        playOrchestralFanfare(undefined, latestDraw?.prizeTier);
+        playOrchestralFanfare(
+          undefined,
+          latestDraw?.prizeTier,
+          animationConfig?.fanfareAudioUrl,
+        );
       }
     }
   }, [
@@ -393,6 +398,20 @@ export function PresentationLive({
     triggerConfetti,
     soundMuted,
     animationConfig?.soundEnabled,
+    animationConfig?.fanfareAudioUrl,
+  ]);
+
+  // Preload custom studio audio files into browser cache for zero-latency playback
+  useEffect(() => {
+    preloadStageAudio([
+      animationConfig?.rollingAudioUrl,
+      animationConfig?.lockAudioUrl,
+      animationConfig?.fanfareAudioUrl,
+    ]);
+  }, [
+    animationConfig?.rollingAudioUrl,
+    animationConfig?.lockAudioUrl,
+    animationConfig?.fanfareAudioUrl,
   ]);
 
   // Continuous escalating suspense audio bed while reels are rolling
@@ -400,7 +419,10 @@ export function PresentationLive({
   useEffect(() => {
     if (isRolling && soundActive) {
       tensionRef.current?.stop();
-      tensionRef.current = startRollingTensionSound(displayedWinner?.prizeTier);
+      tensionRef.current = startRollingTensionSound(
+        displayedWinner?.prizeTier,
+        animationConfig?.rollingAudioUrl,
+      );
       return () => {
         tensionRef.current?.stop();
         tensionRef.current = null;
@@ -408,7 +430,13 @@ export function PresentationLive({
     }
     tensionRef.current?.stop();
     tensionRef.current = null;
-  }, [isRolling, soundActive, displayedWinner?.prizeTier, simulationKey]);
+  }, [
+    isRolling,
+    soundActive,
+    displayedWinner?.prizeTier,
+    animationConfig?.rollingAudioUrl,
+    simulationKey,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -440,7 +468,12 @@ export function PresentationLive({
       const totalDigits =
         displayedWinner?.number.replace(/\D/g, "").length || 4;
       if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-        playReelTickSound(digitIndex, totalDigits, displayedWinner?.prizeTier);
+        playReelTickSound(
+          digitIndex,
+          totalDigits,
+          displayedWinner?.prizeTier,
+          animationConfig?.lockAudioUrl,
+        );
         tensionRef.current?.escalate(digitIndex, totalDigits);
       }
       triggerStageImpact("stage-impact-tick", 240);
@@ -450,6 +483,7 @@ export function PresentationLive({
       displayedWinner?.prizeTier,
       soundMuted,
       animationConfig?.soundEnabled,
+      animationConfig?.lockAudioUrl,
       triggerStageImpact,
     ],
   );
@@ -468,7 +502,11 @@ export function PresentationLive({
       setCompletedDrawIds((prev) => new Set(prev).add(displayedWinner.id));
     }
     if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-      playOrchestralFanfare(undefined, displayedWinner?.prizeTier);
+      playOrchestralFanfare(
+        undefined,
+        displayedWinner?.prizeTier,
+        animationConfig?.fanfareAudioUrl,
+      );
     }
     setRevealFlashKey((prev) => prev + 1);
     triggerStageImpact("stage-impact-climax", 680);
