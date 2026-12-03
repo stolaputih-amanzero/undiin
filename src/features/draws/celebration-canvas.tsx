@@ -612,6 +612,14 @@ export function PresentationCelebrationCanvas({
       aria-hidden="true"
       className="presentation-celebration-canvas"
       ref={canvasRef}
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 4,
+      }}
     />
   );
 }

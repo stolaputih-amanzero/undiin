@@ -9450,6 +9450,15 @@ textarea:focus-visible {
    THEATRICAL BROADCAST STAGE FX — Spotlights, Reveal Flash, Impact & 3D Glass Reels
    ========================================================================== */
 
+.presentation-celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
 .presentation-beam {
   position: absolute;
   top: -12%;
