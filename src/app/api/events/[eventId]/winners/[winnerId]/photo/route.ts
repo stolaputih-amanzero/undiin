@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { requireRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { winners } from "@/db/schema";
+import { deletePublicImage, uploadPublicImage } from "@/lib/storage";
 
 type RouteContext = {
   params: Promise<{ eventId: string; winnerId: string }>;
@@ -16,7 +15,7 @@ const allowedMimeTypes = new Set([
   "image/webp",
   "image/gif",
 ]);
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (aman untuk batas payload Vercel)
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
@@ -68,7 +67,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   if (file.size > MAX_FILE_SIZE) {
     return Response.json(
-      { error: "Ukuran file maksimal adalah 5MB." },
+      { error: "Ukuran file maksimal adalah 4MB." },
       { status: 400 },
     );
   }
@@ -88,13 +87,12 @@ export async function POST(request: Request, { params }: RouteContext) {
   const sanitizedExt = extension.replace(/[^a-z0-9]/g, "");
   const filename = `winner-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${sanitizedExt}`;
 
-  const uploadsDir = join(process.cwd(), "public", "uploads", "winners");
-  await mkdir(uploadsDir, { recursive: true });
-
-  const filePath = join(uploadsDir, filename);
-  await writeFile(filePath, buffer);
-
-  const photoUrl = `/uploads/winners/${filename}`;
+  const photoUrl = await uploadPublicImage({
+    folder: "winners",
+    filename,
+    buffer,
+    contentType: file.type,
+  });
 
   await db
     .update(winners)
@@ -122,10 +120,18 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     );
   }
 
+  const [existing] = await db
+    .select({ photoUrl: winners.photoUrl })
+    .from(winners)
+    .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)))
+    .limit(1);
+
   await db
     .update(winners)
     .set({ photoUrl: null })
     .where(and(eq(winners.id, winnerId), eq(winners.eventId, eventId)));
+
+  await deletePublicImage(existing?.photoUrl);
 
   return Response.json({ success: true, photoUrl: null });
 }

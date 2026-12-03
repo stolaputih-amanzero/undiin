@@ -1,6 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { requireRole } from "@/lib/auth/require-role";
+import { uploadPublicImage } from "@/lib/storage";
 
 type RouteContext = {
   params: Promise<{ eventId: string }>;
@@ -14,7 +13,7 @@ const allowedMimeTypes = new Set([
   "image/gif",
   "image/svg+xml",
 ]);
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB (aman untuk batas payload Vercel)
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
@@ -49,7 +48,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   if (file.size > MAX_FILE_SIZE) {
     return Response.json(
-      { error: "Ukuran file maksimal adalah 5MB." },
+      { error: "Ukuran file maksimal adalah 4MB." },
       { status: 400 },
     );
   }
@@ -69,12 +68,12 @@ export async function POST(request: Request, { params }: RouteContext) {
   const sanitizedExt = extension.replace(/[^a-z0-9]/g, "");
   const filename = `prize-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${sanitizedExt}`;
 
-  const uploadsDir = join(process.cwd(), "public", "uploads", "prizes");
-  await mkdir(uploadsDir, { recursive: true });
+  const fileUrl = await uploadPublicImage({
+    folder: "prizes",
+    filename,
+    buffer,
+    contentType: file.type,
+  });
 
-  const filePath = join(uploadsDir, filename);
-  await writeFile(filePath, buffer);
-
-  const fileUrl = `/uploads/prizes/${filename}`;
   return Response.json({ success: true, url: fileUrl });
 }

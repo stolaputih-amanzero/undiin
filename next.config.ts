@@ -2,7 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  output: "standalone",
+  ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+      },
+    ],
+  },
   turbopack: {
     root: process.cwd(),
     rules: {
