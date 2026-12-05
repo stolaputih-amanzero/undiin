@@ -134,6 +134,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   revalidatePath(`/events/${eventId}`);
   revalidatePath(`/events/${eventId}/coupons`);
+  revalidatePath("/dashboard");
   return Response.json({
     success: true,
     updatedCount: outcome.updatedCount,

@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useToast } from "@/components/ui/feedback";
+import { CouponBlockError, filterCouponsByRange } from "./block-distribution";
 import type {
   CouponListItem,
   CouponRangeGroup,
@@ -81,6 +82,8 @@ export function CouponRangeTable({
   );
   const [modalPage, setModalPage] = useState(1);
   const [rangeEditOpen, setRangeEditOpen] = useState(false);
+  const [subStart, setSubStart] = useState("");
+  const [subEnd, setSubEnd] = useState("");
   const [editHolder, setEditHolder] = useState("");
   const [editBlock, setEditBlock] = useState("");
   const [editStatus, setEditStatus] =
@@ -92,17 +95,59 @@ export function CouponRangeTable({
     setSelectedRange(range);
     setModalPage(1);
     setRangeEditOpen(false);
+    setSubStart(range.startNumber);
+    setSubEnd(range.endNumber);
     setEditHolder(range.holderName ?? "");
     setEditBlock(range.blockKey ?? "");
     setEditStatus(range.status);
     setRangeError(null);
   }
 
+  // Keep selectedRange synced with fresh props after router.refresh()
+  const activeModalRange = selectedRange
+    ? (ranges.find((r) => r.key === selectedRange.key) ?? selectedRange)
+    : null;
+
+  // Poka-Yoke live sub-range matching inside the currently opened range
+  const subRangeCheck = useMemo(() => {
+    if (!activeModalRange) {
+      return { matched: [] as CouponListItem[], error: null as string | null };
+    }
+    const startVal = (subStart || activeModalRange.startNumber).trim();
+    const endVal = (subEnd || activeModalRange.endNumber).trim();
+    try {
+      const matched = filterCouponsByRange(
+        activeModalRange.items,
+        startVal,
+        endVal,
+      );
+      if (matched.length === 0) {
+        return {
+          matched: [] as CouponListItem[],
+          error: `Nomor harus berada di dalam rentang ${activeModalRange.startNumber} – ${activeModalRange.endNumber}.`,
+        };
+      }
+      return { matched, error: null as string | null };
+    } catch (cause) {
+      return {
+        matched: [] as CouponListItem[],
+        error:
+          cause instanceof CouponBlockError
+            ? cause.message
+            : "Sub-rentang tidak valid.",
+      };
+    }
+  }, [activeModalRange, subStart, subEnd]);
+
   async function saveRangeEdit(
     e: FormEvent<HTMLFormElement>,
     targetRange: CouponRangeGroup,
   ) {
     e.preventDefault();
+    if (subRangeCheck.error || subRangeCheck.matched.length === 0) {
+      setRangeError(subRangeCheck.error ?? "Pilih sub-rentang yang valid.");
+      return;
+    }
     setRangeBusy(true);
     setRangeError(null);
     try {
@@ -110,7 +155,7 @@ export function CouponRangeTable({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          couponIds: targetRange.items.map((item) => item.id),
+          couponIds: subRangeCheck.matched.map((item) => item.id),
           holderName: editHolder.trim() || null,
           blockKey: editBlock.trim() || null,
           status: editStatus,
@@ -123,8 +168,11 @@ export function CouponRangeTable({
       if (!res.ok) {
         throw new Error(body.error ?? "Gagal memperbarui rentang kupon.");
       }
+      const firstSub = subRangeCheck.matched[0]?.couponNumber ?? targetRange.startNumber;
+      const lastSub =
+        subRangeCheck.matched.at(-1)?.couponNumber ?? targetRange.endNumber;
       toast.success(
-        `${(body.updatedCount ?? targetRange.count).toLocaleString("id-ID")} kupon pada rentang ${targetRange.startNumber}–${targetRange.endNumber} diperbarui.`,
+        `${(body.updatedCount ?? subRangeCheck.matched.length).toLocaleString("id-ID")} kupon (${firstSub}–${lastSub}) diperbarui dan disinkronkan.`,
       );
       setRangeEditOpen(false);
       setSelectedRange(null);
@@ -200,10 +248,6 @@ export function CouponRangeTable({
       : []),
   ];
 
-  // Keep selectedRange synced with fresh props after router.refresh()
-  const activeModalRange = selectedRange
-    ? (ranges.find((r) => r.key === selectedRange.key) ?? selectedRange)
-    : null;
   const modalTotalPages = activeModalRange
     ? Math.max(1, Math.ceil(activeModalRange.items.length / MODAL_PAGE_SIZE))
     : 1;
@@ -441,6 +485,8 @@ export function CouponRangeTable({
                       className="button button-quiet button-xs"
                       onClick={() => {
                         if (!rangeEditOpen) {
+                          setSubStart(activeModalRange.startNumber);
+                          setSubEnd(activeModalRange.endNumber);
                           setEditHolder(activeModalRange.holderName ?? "");
                           setEditBlock(activeModalRange.blockKey ?? "");
                           setEditStatus(activeModalRange.status);
@@ -461,6 +507,34 @@ export function CouponRangeTable({
                       onSubmit={(e) => void saveRangeEdit(e, activeModalRange)}
                     >
                       <div className="coupon-range-edit-grid">
+                        <label className="form-field">
+                          <span>Dari Nomor (Sub-rentang)</span>
+                          <input
+                            maxLength={128}
+                            onChange={(e) => {
+                              setSubStart(e.target.value);
+                              setRangeError(null);
+                            }}
+                            placeholder={activeModalRange.startNumber}
+                            required
+                            type="text"
+                            value={subStart}
+                          />
+                        </label>
+                        <label className="form-field">
+                          <span>Sampai Nomor (Sub-rentang)</span>
+                          <input
+                            maxLength={128}
+                            onChange={(e) => {
+                              setSubEnd(e.target.value);
+                              setRangeError(null);
+                            }}
+                            placeholder={activeModalRange.endNumber}
+                            required
+                            type="text"
+                            value={subEnd}
+                          />
+                        </label>
                         <label className="form-field">
                           <span>Nama Pemegang (kosongkan jika tidak ada)</span>
                           <input
@@ -504,24 +578,32 @@ export function CouponRangeTable({
                           </select>
                         </label>
                       </div>
-                      {rangeError && (
+                      {(subRangeCheck.error || rangeError) && (
                         <p className="form-error" role="alert">
-                          {rangeError}
+                          {subRangeCheck.error ?? rangeError}
                         </p>
                       )}
                       <div className="coupon-range-edit-actions">
                         <small>
-                          Berlaku untuk seluruh{" "}
+                          Terpilih{" "}
                           <strong>
+                            {subRangeCheck.matched.length.toLocaleString("id-ID")}{" "}
+                            dari{" "}
                             {activeModalRange.count.toLocaleString("id-ID")}{" "}
                             kupon
                           </strong>{" "}
-                          ({activeModalRange.startNumber} –{" "}
-                          {activeModalRange.endNumber}).
+                          {subRangeCheck.matched.length > 0 &&
+                          subRangeCheck.matched.length < activeModalRange.count
+                            ? "(rentang akan otomatis dipecah setelah disimpan)"
+                            : ""}
                         </small>
                         <button
                           className="button button-primary button-xs"
-                          disabled={rangeBusy}
+                          disabled={
+                            rangeBusy ||
+                            Boolean(subRangeCheck.error) ||
+                            subRangeCheck.matched.length === 0
+                          }
                           type="submit"
                         >
                           {rangeBusy ? (
