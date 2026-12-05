@@ -14,8 +14,8 @@ export default async function LoginPage({ searchParams }: Props) {
         <div className="login-showcase-glow" />
         <div className="login-showcase-inner">
           <span className="login-showcase-brand">
-            <span className="brand-mark">
-              <Gift size={20} strokeWidth={2.3} />
+            <span className="brand-mark brand-mark-image">
+              <img alt="Logo Undiin" src="/brand-icon.png" />
             </span>
             <span className="login-wordmark">
               undi<span>in</span>

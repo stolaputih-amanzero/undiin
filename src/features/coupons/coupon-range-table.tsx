@@ -6,12 +6,16 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Eye,
+  Loader2,
   Search,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useToast } from "@/components/ui/feedback";
 import type {
   CouponListItem,
   CouponRangeGroup,
@@ -70,10 +74,71 @@ export function CouponRangeTable({
   sortBy,
   sortDir,
 }: Props) {
+  const router = useRouter();
+  const toast = useToast();
   const [selectedRange, setSelectedRange] = useState<CouponRangeGroup | null>(
     null,
   );
   const [modalPage, setModalPage] = useState(1);
+  const [rangeEditOpen, setRangeEditOpen] = useState(false);
+  const [editHolder, setEditHolder] = useState("");
+  const [editBlock, setEditBlock] = useState("");
+  const [editStatus, setEditStatus] =
+    useState<CouponListItem["status"]>("ACTIVE");
+  const [rangeBusy, setRangeBusy] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+
+  function openRangeModal(range: CouponRangeGroup) {
+    setSelectedRange(range);
+    setModalPage(1);
+    setRangeEditOpen(false);
+    setEditHolder(range.holderName ?? "");
+    setEditBlock(range.blockKey ?? "");
+    setEditStatus(range.status);
+    setRangeError(null);
+  }
+
+  async function saveRangeEdit(
+    e: FormEvent<HTMLFormElement>,
+    targetRange: CouponRangeGroup,
+  ) {
+    e.preventDefault();
+    setRangeBusy(true);
+    setRangeError(null);
+    try {
+      const res = await fetch(`/api/events/${eventId}/coupons/bulk-edit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          couponIds: targetRange.items.map((item) => item.id),
+          holderName: editHolder.trim() || null,
+          blockKey: editBlock.trim() || null,
+          status: editStatus,
+        }),
+      });
+      const body = (await res.json()) as {
+        error?: string;
+        updatedCount?: number;
+      };
+      if (!res.ok) {
+        throw new Error(body.error ?? "Gagal memperbarui rentang kupon.");
+      }
+      toast.success(
+        `${(body.updatedCount ?? targetRange.count).toLocaleString("id-ID")} kupon pada rentang ${targetRange.startNumber}–${targetRange.endNumber} diperbarui.`,
+      );
+      setRangeEditOpen(false);
+      setSelectedRange(null);
+      router.refresh();
+    } catch (cause) {
+      setRangeError(
+        cause instanceof Error
+          ? cause.message
+          : "Gagal memperbarui rentang kupon.",
+      );
+    } finally {
+      setRangeBusy(false);
+    }
+  }
 
   function buildHref(overrides: {
     status?: CouponStatusFilter;
@@ -236,10 +301,7 @@ export function CouponRangeTable({
                     <tr
                       className="coupon-range-row"
                       key={range.key}
-                      onClick={() => {
-                        setSelectedRange(range);
-                        setModalPage(1);
-                      }}
+                      onClick={() => openRangeModal(range)}
                     >
                       <td>
                         <strong className="coupon-range-num">
@@ -268,8 +330,7 @@ export function CouponRangeTable({
                           className="button button-quiet button-xs"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedRange(range);
-                            setModalPage(1);
+                            openRangeModal(range);
                           }}
                           type="button"
                         >
@@ -365,6 +426,118 @@ export function CouponRangeTable({
             </div>
 
             <div className="modal-body">
+              {canEdit && (
+                <div className="coupon-range-edit-panel">
+                  <div className="coupon-range-edit-top">
+                    <span>
+                      Perlu mengubah nama pemilik, blok, atau status untuk{" "}
+                      <strong>
+                        semua {activeModalRange.count.toLocaleString("id-ID")}{" "}
+                        kupon
+                      </strong>{" "}
+                      di rentang ini sekaligus?
+                    </span>
+                    <button
+                      className="button button-quiet button-xs"
+                      onClick={() => {
+                        if (!rangeEditOpen) {
+                          setEditHolder(activeModalRange.holderName ?? "");
+                          setEditBlock(activeModalRange.blockKey ?? "");
+                          setEditStatus(activeModalRange.status);
+                          setRangeError(null);
+                        }
+                        setRangeEditOpen((prev) => !prev);
+                      }}
+                      type="button"
+                    >
+                      <Edit3 size={13} />{" "}
+                      {rangeEditOpen ? "Tutup Edit Rentang" : "Edit Rentang Ini"}
+                    </button>
+                  </div>
+
+                  {rangeEditOpen && (
+                    <form
+                      className="coupon-range-edit-form"
+                      onSubmit={(e) => void saveRangeEdit(e, activeModalRange)}
+                    >
+                      <div className="coupon-range-edit-grid">
+                        <label className="form-field">
+                          <span>Nama Pemegang (kosongkan jika tidak ada)</span>
+                          <input
+                            maxLength={200}
+                            onChange={(e) => setEditHolder(e.target.value)}
+                            placeholder="Nama pembeli / pemegang"
+                            type="text"
+                            value={editHolder}
+                          />
+                        </label>
+                        <label className="form-field">
+                          <span>Blok (opsional)</span>
+                          <input
+                            disabled={editStatus === "INACTIVE"}
+                            maxLength={100}
+                            onChange={(e) => setEditBlock(e.target.value)}
+                            placeholder={
+                              editStatus === "INACTIVE"
+                                ? "Otomatis kosong saat Nonaktif"
+                                : "Contoh: B01"
+                            }
+                            type="text"
+                            value={editStatus === "INACTIVE" ? "" : editBlock}
+                          />
+                        </label>
+                        <label className="form-field">
+                          <span>Status</span>
+                          <select
+                            onChange={(e) =>
+                              setEditStatus(
+                                e.target.value as CouponListItem["status"],
+                              )
+                            }
+                            value={editStatus}
+                          >
+                            <option value="ACTIVE">Aktif</option>
+                            <option value="INACTIVE">
+                              Nonaktif (Tidak Terjual)
+                            </option>
+                            <option value="DISQUALIFIED">Didiskualifikasi</option>
+                          </select>
+                        </label>
+                      </div>
+                      {rangeError && (
+                        <p className="form-error" role="alert">
+                          {rangeError}
+                        </p>
+                      )}
+                      <div className="coupon-range-edit-actions">
+                        <small>
+                          Berlaku untuk seluruh{" "}
+                          <strong>
+                            {activeModalRange.count.toLocaleString("id-ID")}{" "}
+                            kupon
+                          </strong>{" "}
+                          ({activeModalRange.startNumber} –{" "}
+                          {activeModalRange.endNumber}).
+                        </small>
+                        <button
+                          className="button button-primary button-xs"
+                          disabled={rangeBusy}
+                          type="submit"
+                        >
+                          {rangeBusy ? (
+                            <>
+                              <Loader2 className="spin" size={13} /> Menyimpan...
+                            </>
+                          ) : (
+                            "Simpan Perubahan Rentang"
+                          )}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+
               <div className="coupon-modal-table-wrap">
               <table className="events-table coupon-table">
                 <thead>

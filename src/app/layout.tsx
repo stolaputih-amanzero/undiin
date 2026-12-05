@@ -36,6 +36,12 @@ export const metadata: Metadata = {
   },
   description:
     "Platform manajemen acara dan pengundian berhadiah langsung yang transparan, terverifikasi server, dan siap diaudit.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Undiin",
+  },
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

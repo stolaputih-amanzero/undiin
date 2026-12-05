@@ -117,8 +117,8 @@ export function AppShell({
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
           <Link className="brand" href="/" onClick={() => setMenuOpen(false)}>
-            <span className="brand-mark">
-              <Gift size={20} strokeWidth={2.3} />
+            <span className="brand-mark brand-mark-image">
+              <img alt="Logo Undiin" src="/brand-icon.png" />
             </span>
             <span className="brand-name">
               undi<span>in</span>
