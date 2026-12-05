@@ -13,7 +13,7 @@ export function Providers({
   session?: Session | null;
 }) {
   return (
-    <SessionProvider session={session}>
+    <SessionProvider key={session?.user?.id ?? "guest"} session={session}>
       <FeedbackProvider>{children}</FeedbackProvider>
     </SessionProvider>
   );

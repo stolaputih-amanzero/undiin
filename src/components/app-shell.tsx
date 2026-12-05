@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
@@ -34,7 +34,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const { data: session } = useSession();
+  const { data: session, status, update } = useSession();
+  const syncedRef = useRef(false);
+
+  useEffect(() => {
+    if (!session && status !== "loading" && !syncedRef.current) {
+      syncedRef.current = true;
+      void update();
+    }
+  }, [session, status, update]);
 
   useEffect(() => {
     try {
