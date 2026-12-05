@@ -11668,6 +11668,37 @@ textarea:focus-visible {
   line-height: 1.45;
 }
 
+.topbar .breadcrumb {
+  margin-right: auto;
+}
+
+.brand-toggle-btn {
+  border: 0;
+  flex: 0 0 38px;
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.brand-toggle-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24);
+}
+
+.brand-toggle-btn:active {
+  transform: scale(0.97);
+}
+
+.brand-toggle-btn:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.brand-name {
+  text-decoration: none;
+}
+
 
 
 

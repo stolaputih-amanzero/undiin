@@ -10,8 +10,6 @@ import {
   LogOut,
   Menu,
   MonitorPlay,
-  PanelLeftClose,
-  PanelLeftOpen,
   ShieldCheck,
   Sparkles,
   Users,
@@ -116,15 +114,26 @@ export function AppShell({
       )}
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
-          <Link className="brand" href="/" onClick={() => setMenuOpen(false)}>
-            <span className="brand-mark brand-mark-image">
+          <div className="brand">
+            <button
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Buka sidebar" : "Ciutkan sidebar"}
+              className="brand-mark brand-mark-image brand-toggle-btn"
+              onClick={toggleCollapsed}
+              title={collapsed ? "Buka sidebar" : "Ciutkan sidebar"}
+              type="button"
+            >
               <img alt="Logo Undiin" src="/brand-icon.png" />
-            </span>
-            <span className="brand-name">
+            </button>
+            <Link
+              className="brand-name"
+              href="/dashboard"
+              onClick={() => setMenuOpen(false)}
+            >
               undi<span>in</span>
               <small>GRAND DRAW · LIVE EXPERIENCE</small>
-            </span>
-          </Link>
+            </Link>
+          </div>
           <button
             className="mobile-close"
             aria-label="Tutup menu"
@@ -234,15 +243,6 @@ export function AppShell({
             aria-label="Buka menu"
           >
             <Menu size={20} />
-          </button>
-          <button
-            aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-            className="sidebar-collapse-btn"
-            onClick={toggleCollapsed}
-            title={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-            type="button"
-          >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           <div className="breadcrumb">
             <span>Undiin</span>
