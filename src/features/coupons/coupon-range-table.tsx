@@ -337,7 +337,7 @@ export function CouponRangeTable({
             className="modal-card coupon-range-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-head">
+            <div className="modal-header">
               <div>
                 <p className="eyebrow">DETAIL RENTANG KUPON</p>
                 <h3>
@@ -364,7 +364,8 @@ export function CouponRangeTable({
               </button>
             </div>
 
-            <div className="coupon-modal-table-wrap">
+            <div className="modal-body">
+              <div className="coupon-modal-table-wrap">
               <table className="events-table coupon-table">
                 <thead>
                   <tr>
@@ -451,6 +452,7 @@ export function CouponRangeTable({
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
       )}

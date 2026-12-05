@@ -195,7 +195,7 @@ export function CreateUserModalTrigger() {
             className="modal-card user-create-modal"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-head">
+            <div className="modal-header">
               <div>
                 <p className="eyebrow">ADMINISTRASI AKUN</p>
                 <h3>Buat akun pengguna baru</h3>
@@ -209,7 +209,9 @@ export function CreateUserModalTrigger() {
                 <X size={18} />
               </button>
             </div>
-            <CreateUserForm onCreated={() => setOpen(false)} />
+            <div className="modal-body">
+              <CreateUserForm onCreated={() => setOpen(false)} />
+            </div>
           </div>
         </div>
       )}

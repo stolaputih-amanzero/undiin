@@ -70,10 +70,21 @@ export function CouponStatusControl({
     }
   }
 
+  const pillClass =
+    status === "ACTIVE"
+      ? "status-active"
+      : status === "INACTIVE"
+        ? "status-draft"
+        : "status-rejected";
+
   return (
     <div className="coupon-status-control">
-      <span>{statusLabels[status]}</span>
-      {canEdit && (
+      {!canEdit ? (
+        <span className={`status-pill ${pillClass}`}>
+          <span />
+          {statusLabels[status]}
+        </span>
+      ) : (
         <>
           <label
             className="visually-hidden"
@@ -82,6 +93,7 @@ export function CouponStatusControl({
             Status kupon {couponId}
           </label>
           <select
+            className={`coupon-status-select status-${selectedStatus.toLowerCase()}`}
             disabled={busy}
             id={`coupon-status-${couponId}`}
             onChange={(event) => {
@@ -100,14 +112,16 @@ export function CouponStatusControl({
               </option>
             ))}
           </select>
-          <button
-            className="button button-quiet coupon-status-save"
-            disabled={busy || selectedStatus === status}
-            onClick={() => void saveStatus()}
-            type="button"
-          >
-            {busy ? "Menyimpan..." : "Simpan"}
-          </button>
+          {selectedStatus !== status && (
+            <button
+              className="button button-primary button-xs coupon-status-save"
+              disabled={busy}
+              onClick={() => void saveStatus()}
+              type="button"
+            >
+              {busy ? "..." : "Simpan"}
+            </button>
+          )}
         </>
       )}
       {error && (
