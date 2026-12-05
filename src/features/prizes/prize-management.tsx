@@ -3,12 +3,15 @@
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowUpDown,
+  Award,
+  Crown,
   Edit2,
   Eye,
   Gift,
   Loader2,
   Sparkles,
   Trash2,
+  Trophy,
   Upload,
   X,
 } from "lucide-react";
@@ -35,6 +38,13 @@ export type PrizeValues = {
 };
 
 const initialState: PrizeFormState = {};
+
+function TierIcon({ tier, size = 18 }: { tier: number; size?: number }) {
+  if (tier === 1) return <Crown size={size} />;
+  if (tier === 2) return <Trophy size={size} />;
+  if (tier === 3) return <Award size={size} />;
+  return <Gift size={size} />;
+}
 
 export const TIER_PRESETS = [
   {
@@ -523,7 +533,7 @@ export function BatchPrizeEditor({
             type="button"
           >
             <div className="tier-card-header">
-              <span className="tier-card-icon">🎁</span>
+              <span className="tier-card-icon"><TierIcon tier={4} size={16} /></span>
               <strong>Tier 4 — Hadiah Hiburan (Standar)</strong>
             </div>
             <small>Sembako, Payung, Kipas, Voucher, Tumbler</small>
@@ -539,7 +549,7 @@ export function BatchPrizeEditor({
             type="button"
           >
             <div className="tier-card-header">
-              <span className="tier-card-icon">🥉</span>
+              <span className="tier-card-icon"><TierIcon tier={3} size={16} /></span>
               <strong>Tier 3 — Hadiah Madya</strong>
             </div>
             <small>Peralatan Elektronik, Sepeda, HP</small>
@@ -903,7 +913,9 @@ export function ConfiguredPrizesByTier({
         >
           <header className="tier-group-header">
             <div className="tier-group-header-left">
-              <span className="tier-group-icon">{group.icon}</span>
+              <span className="tier-group-icon">
+                <TierIcon size={18} tier={group.tier} />
+              </span>
               <div>
                 <h3 className="tier-group-title">{group.title}</h3>
                 <p className="tier-group-desc">{group.desc}</p>
@@ -937,7 +949,9 @@ export function ConfiguredPrizesByTier({
                 tabIndex={0}
               >
                 <div className="tier-prize-card-header">
-                  <span className="tier-prize-order-badge">#{prize.drawOrder}</span>
+                  <span className="tier-prize-order-badge">
+                    Urutan #{prize.drawOrder}
+                  </span>
                   <span className="tier-prize-category-badge">
                     {prize.category || "UTAMA"}
                   </span>

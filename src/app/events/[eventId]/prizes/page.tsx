@@ -121,8 +121,7 @@ export default async function EventPrizesPage({ params }: Props) {
       </section>
       {!canEdit && (
         <p className="event-locked-note">
-          Konfigurasi hadiah acara {event.status.toLowerCase()} hanya dapat
-          dilihat.
+          Konfigurasi hadiah untuk acara yang sudah dikunci atau berlangsung hanya dapat dilihat.
         </p>
       )}
     </AppShell>

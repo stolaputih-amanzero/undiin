@@ -4,12 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
-import { AutoBlockPanel } from "@/features/coupons/auto-block-panel";
-import { BulkCouponStatusPanel } from "@/features/coupons/bulk-status-panel";
-import { CouponImportPanel } from "@/features/coupons/coupon-import-panel";
 import { CouponRowActions } from "@/features/coupons/coupon-row-actions";
 import { CouponStatusControl } from "@/features/coupons/coupon-status-control";
-import { ManualCouponPanel } from "@/features/coupons/manual-coupon-panel";
+import { CouponToolsTabs } from "@/features/coupons/coupon-tools-tabs";
 import { ResetCouponsModal } from "@/features/coupons/reset-coupons-modal";
 import { getHybridCategories } from "@/features/events/draw-strategy";
 import { requirePageRole } from "@/lib/auth/require-role";
@@ -260,72 +257,21 @@ export default async function EventCouponsPage({
         </div>
       </section>
 
-      <section className="panel coupon-import-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">KUPON TIDAK TERJUAL</p>
-            <h2>Nonaktifkan atau aktifkan kupon per rentang</h2>
-          </div>
-          <span className="readiness-score">
-            {inactiveCount.toLocaleString("id-ID")} nonaktif
-          </span>
-        </div>
-        <BulkCouponStatusPanel
-          activeCount={activeCount}
-          canEdit={canEdit}
-          eventId={eventId}
-          firstCoupon={firstCoupon}
-          inactiveCount={inactiveCount}
-          lastCoupon={lastCoupon}
-          totalCoupons={allCouponsTotal}
-        />
-      </section>
-
-      <section className="panel coupon-import-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">PEMBAGIAN BLOK OTOMATIS</p>
-            <h2>Bagi kupon aktif secara merata ke blok</h2>
-          </div>
-          <span className="readiness-score">{currentBlockCount} blok</span>
-        </div>
-        <AutoBlockPanel
-          activeCount={activeCount}
-          canEdit={canEdit}
-          currentBlockCount={currentBlockCount}
-          drawStrategy={drawStrategy}
-          eventId={eventId}
-          hybridCategories={hybridCategories}
-          hybridPrizeSlots={hybridPrizeSlots}
-          inactiveCount={inactiveCount}
-          missingBlockCount={missingBlockCount}
-        />
-      </section>
-
-      <section className="panel coupon-import-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">IMPORT KUPON</p>
-            <h2>Upload dan validasi file</h2>
-          </div>
-          <span className="readiness-score">{total} kupon</span>
-        </div>
-        <CouponImportPanel
-          canEdit={canEdit}
-          eventId={eventId}
-          recentImports={pendingImports}
-        />
-      </section>
-
-      <section className="panel coupon-import-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">INPUT MANUAL</p>
-            <h2>Buat kupon berdasarkan rentang atau daftar</h2>
-          </div>
-        </div>
-        <ManualCouponPanel canEdit={canEdit} eventId={eventId} />
-      </section>
+      <CouponToolsTabs
+        activeCount={activeCount}
+        allCouponsTotal={allCouponsTotal}
+        canEdit={canEdit}
+        currentBlockCount={currentBlockCount}
+        drawStrategy={drawStrategy}
+        eventId={eventId}
+        firstCoupon={firstCoupon}
+        hybridCategories={hybridCategories}
+        hybridPrizeSlots={hybridPrizeSlots}
+        inactiveCount={inactiveCount}
+        lastCoupon={lastCoupon}
+        missingBlockCount={missingBlockCount}
+        recentImports={pendingImports}
+      />
 
       <section className="panel coupon-list-panel">
         <div className="panel-heading">
@@ -337,7 +283,9 @@ export default async function EventCouponsPage({
             {canEdit && total > 0 && (
               <ResetCouponsModal eventId={eventId} totalCoupons={total} />
             )}
-            <span className="readiness-score">{total}</span>
+            <span className="readiness-score">
+              {total.toLocaleString("id-ID")} kupon
+            </span>
           </div>
         </div>
         <form action={`/events/${eventId}/coupons`} className="table-search">

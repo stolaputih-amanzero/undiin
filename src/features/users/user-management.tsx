@@ -1,6 +1,16 @@
 "use client";
 
-import { KeyRound, Settings2, ShieldCheck, UserCog, X } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Settings2,
+  ShieldCheck,
+  UserCog,
+  UserPlus,
+  Wand2,
+  X,
+} from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { useToast } from "@/components/ui/feedback";
 import {
@@ -63,15 +73,28 @@ export function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-export function CreateUserForm() {
+function generateStrongPassword(): string {
+  const chars =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  let out = "";
+  for (let i = 0; i < 14; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export function CreateUserForm({ onCreated }: { onCreated?: () => void }) {
   const [state, formAction, pending] = useActionState(createUser, emptyState);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
     if (state.success) {
       toast.success(state.success);
+      onCreated?.();
     }
-  }, [state.success, toast]);
+  }, [state.success, toast, onCreated]);
 
   return (
     <form action={formAction} className="user-create-form">
@@ -92,18 +115,43 @@ export function CreateUserForm() {
       </label>
       <label className="form-field">
         <span>Password awal (minimal 12 karakter)</span>
-        <input
-          autoComplete="new-password"
-          maxLength={128}
-          minLength={12}
-          name="password"
-          required
-          type="password"
-        />
+        <span className="password-input-wrap">
+          <input
+            autoComplete="new-password"
+            maxLength={128}
+            minLength={12}
+            name="password"
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            type={showPassword ? "text" : "password"}
+            value={password}
+          />
+          <button
+            aria-label={
+              showPassword ? "Sembunyikan password" : "Tampilkan password"
+            }
+            className="password-toggle"
+            onClick={() => setShowPassword((prev) => !prev)}
+            tabIndex={-1}
+            type="button"
+          >
+            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+        </span>
+        <button
+          className="text-link user-gen-pw-btn"
+          onClick={() => {
+            setPassword(generateStrongPassword());
+            setShowPassword(true);
+          }}
+          type="button"
+        >
+          <Wand2 size={13} /> Buat password acak aman (14 karakter)
+        </button>
       </label>
       <label className="form-field">
         <span>Role</span>
-        <select defaultValue="VIEWER" name="role">
+        <select defaultValue="OPERATOR" name="role">
           {roles.map((role) => (
             <option key={role} value={role}>
               {role} — {roleDescriptions[role]}
@@ -120,6 +168,52 @@ export function CreateUserForm() {
         {pending ? "Membuat..." : "Buat akun"}
       </button>
     </form>
+  );
+}
+
+export function CreateUserModalTrigger() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        className="button button-primary"
+        onClick={() => setOpen(true)}
+        type="button"
+      >
+        <UserPlus size={16} /> Tambah Pengguna
+      </button>
+
+      {open && (
+        <div
+          aria-modal="true"
+          className="modal-backdrop"
+          onClick={() => setOpen(false)}
+          role="dialog"
+        >
+          <div
+            className="modal-card user-create-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">ADMINISTRASI AKUN</p>
+                <h3>Buat akun pengguna baru</h3>
+              </div>
+              <button
+                aria-label="Tutup"
+                className="modal-close"
+                onClick={() => setOpen(false)}
+                type="button"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <CreateUserForm onCreated={() => setOpen(false)} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

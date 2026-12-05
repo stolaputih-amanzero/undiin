@@ -10104,4 +10104,749 @@ textarea:focus-visible {
   background: #f1f5f9;
 }
 
+/* ==========================================================================
+   UI/UX OVERHAUL (FASE 1–4): BROADCAST OPERATOR DECK, LOGIN FIX, WORKSPACES
+   ========================================================================== */
+
+/* 1. Critical Login Password Input & Wordmark Fix */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-input-wrap input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 42px 10px 13px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.password-input-wrap input:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+.login-wordmark {
+  display: inline;
+  letter-spacing: -0.02em;
+}
+
+/* 2. Fix Over-Aggressive Event Title Truncation on Dashboard & /events */
+.events-table .event-title-link > span:last-child,
+.dashboard-recent-table .event-title-link > span:last-child {
+  max-width: none !important;
+  min-width: 240px;
+}
+
+.events-table .event-title-link strong,
+.dashboard-recent-table .event-title-link strong {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+/* 3. Fix Coupons Table Column Alignment */
+.coupon-table th,
+.coupon-table td {
+  text-align: left !important;
+}
+
+/* 4. Dashboard Quick Active Event Banner */
+.dashboard-quick-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px 20px;
+  border: 1px solid #c7d2fe;
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7ff 100%);
+}
+
+.dashboard-quick-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.dashboard-quick-copy strong {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dashboard-quick-copy small {
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.dashboard-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 5. Collapsed Preflight Summary for Locked/Running Events */
+.event-readiness-collapsed {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid #a7f3d0;
+  background: #f0fdf4;
+}
+
+.event-readiness-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.event-readiness-summary::-webkit-details-marker {
+  display: none;
+}
+
+.event-readiness-summary > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.event-readiness-summary strong {
+  color: #065f46;
+  font-size: 13.5px;
+}
+
+.event-readiness-summary small {
+  color: #047857;
+  font-size: 12px;
+}
+
+/* 6. Broadcast Operator Command Center (Fase 1 — Fits Above the Fold) */
+.operator-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.operator-deck-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.operator-deck-header h1 {
+  margin: 4px 0 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  letter-spacing: -0.02em;
+}
+
+.operator-deck-crumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.operator-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.operator-deck-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .operator-deck-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.operator-deck-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+}
+
+.operator-stepper.compact {
+  margin: 0;
+  max-width: none;
+  padding: 9px 14px;
+}
+
+.operator-selector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.operator-selector-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.operator-selector-bar .operator-prize-dropdown {
+  flex: 1 1 260px;
+}
+
+.operator-stage-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.operator-prize-strip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.operator-prize-media {
+  display: grid;
+  width: 84px;
+  height: 84px;
+  flex: 0 0 84px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #4f46e5;
+}
+
+.operator-prize-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.operator-prize-meta {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.operator-prize-meta h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.operator-prize-sub {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.operator-prize-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.operator-strategy-pill,
+.operator-blocks-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.operator-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: #475569;
+  font-size: 12.5px;
+}
+
+.operator-meta-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.operator-meta-row strong {
+  color: #0f172a;
+}
+
+.operator-drawn-box.compact {
+  width: 100%;
+  margin-top: 0;
+  padding: 18px 20px;
+}
+
+.operator-eta-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12.5px;
+}
+
+.operator-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.operator-primary-cta {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 0;
+  justify-content: center;
+  font-size: 15.5px;
+}
+
+.operator-deck-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Dark Broadcast Live Program Monitor */
+.operator-monitor-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #090d1a 100%);
+  border: 1px solid #312e81;
+  color: #f8fafc;
+}
+
+.operator-monitor-screen[data-tone="override"],
+.operator-monitor-screen[data-tone="overlay"] {
+  border-color: #d97706;
+  background: radial-gradient(circle at 50% 0%, #3b2408 0%, #0d101c 100%);
+}
+
+.operator-monitor-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.operator-onair-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.operator-monitor-screen[data-tone="standby"] .operator-onair-pill {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.operator-monitor-screen[data-tone="override"] .operator-onair-pill,
+.operator-monitor-screen[data-tone="overlay"] .operator-onair-pill {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fef08a;
+}
+
+.operator-onair-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.operator-monitor-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.operator-monitor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+}
+
+.operator-monitor-body strong {
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.operator-monitor-body small {
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.operator-monitor-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.operator-recent-card {
+  padding: 18px 20px;
+}
+
+.operator-recent-empty {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.operator-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.operator-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.operator-recent-num {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.operator-recent-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.operator-recent-info strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operator-recent-info small {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 7. Coupon Tools Tabs & Locked Banner (Fase 3) */
+.poka-locked-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.poka-locked-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.poka-locked-banner strong {
+  display: block;
+  color: #0f172a;
+  font-size: 13.5px;
+}
+
+.poka-locked-banner small {
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.coupon-tools-panel {
+  margin-bottom: 18px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.coupon-tools-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.coupon-tools-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.coupon-tools-tab:hover:not(:disabled) {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.coupon-tools-tab.active {
+  border-color: #c7d2fe;
+  background: #ffffff;
+  color: #4338ca;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.coupon-tools-tab:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.coupon-tools-tab-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.coupon-tools-body {
+  padding: 18px 20px;
+}
+
+.manual-save-hint {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* Improved File Dropzone Affordance */
+.coupon-file-drop,
+.coupon-upload-zone {
+  border: 1.5px dashed #cbd5e1 !important;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.coupon-file-drop:hover,
+.coupon-upload-zone:hover {
+  border-color: #6366f1 !important;
+  background: #f5f7ff !important;
+}
+
+/* 8. Settings 2-Column Workspace (Fase 4 — Eliminates 30% Dead Right Void) */
+.settings-workspace-grid {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .settings-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.settings-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 20px;
+}
+
+.settings-sidebar-tab {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.settings-sidebar-tab:hover {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.settings-sidebar-tab.active {
+  background: #ffffff;
+  border-color: #c7d2fe;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.08);
+}
+
+.settings-sidebar-tab-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.settings-sidebar-tab.active .settings-sidebar-tab-icon {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.settings-sidebar-tab-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.settings-sidebar-tab-copy strong {
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.settings-sidebar-tab-copy small {
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.settings-workspace-pane .event-settings-panel {
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+/* 9. Users Management Enhancements (Fase 4) */
+.user-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.user-self-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.user-gen-pw-btn {
+  margin-top: 4px;
+  font-size: 12px !important;
+}
+
+.user-create-modal {
+  max-width: 500px;
+}
+
+
 

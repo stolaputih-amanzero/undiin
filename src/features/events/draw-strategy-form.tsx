@@ -134,7 +134,7 @@ export function DrawStrategyForm({
           <div className="policy-metrics-grid">
             <div className="policy-metric-pill">
               <span className="policy-metric-label">Sumber Blok Kupon</span>
-              <strong className="policy-metric-val">Kupon.block_key</strong>
+              <strong className="policy-metric-val">Kolom blok pada data kupon</strong>
             </div>
             <div className="policy-metric-pill">
               <span className="policy-metric-label">Cakupan Hitung Pemenang</span>

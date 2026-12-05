@@ -17,7 +17,9 @@ export default async function LoginPage({ searchParams }: Props) {
             <span className="brand-mark">
               <Gift size={20} strokeWidth={2.3} />
             </span>
-            undi<span>in</span>
+            <span className="login-wordmark">
+              undi<span>in</span>
+            </span>
           </span>
           <div className="login-showcase-copy">
             <p className="login-showcase-eyebrow">
@@ -44,7 +46,6 @@ export default async function LoginPage({ searchParams }: Props) {
       </aside>
 
       <section className="login-card">
-        <span className="brand-mark login-mark">U</span>
         <p className="eyebrow">MANAJEMEN ACARA</p>
         <h1>Masuk ke Undiin</h1>
         <p className="login-description">

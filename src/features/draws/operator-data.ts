@@ -52,6 +52,16 @@ export type AvailablePrizeOption = {
   eligibleCount: number;
 };
 
+export type RecentOperatorWinner = {
+  drawId: string;
+  couponNumber: string;
+  holderName: string | null;
+  prizeName: string;
+  prizeTier: number;
+  blockKey: string | null;
+  wonAt: string;
+};
+
 export type OperatorSnapshot = {
   event: {
     id: string;
@@ -62,6 +72,7 @@ export type OperatorSnapshot = {
   };
   remainingSlots: number;
   availablePrizes: AvailablePrizeOption[];
+  recentWinners: RecentOperatorWinner[];
   nextSlot: {
     id: string;
     number: number;
@@ -415,7 +426,37 @@ export async function getOperatorSnapshot(
         .where(and(eq(events.id, event.id), isNull(events.presentationToken)));
     }
 
-    const activeDraw = await findEventActiveDraw(tx, eventId);
+    const [activeDraw, recentWinnerRows] = await Promise.all([
+      findEventActiveDraw(tx, eventId),
+      tx
+        .select({
+          drawId: winners.drawId,
+          couponNumber: coupons.couponNumber,
+          holderName: coupons.holderName,
+          prizeName: prizes.name,
+          prizeTier: prizes.tier,
+          blockKey: coupons.blockKey,
+          wonAt: winners.createdAt,
+        })
+        .from(winners)
+        .innerJoin(coupons, eq(coupons.id, winners.couponId))
+        .innerJoin(prizes, eq(prizes.id, winners.prizeId))
+        .where(
+          and(eq(winners.eventId, eventId), eq(winners.status, "CONFIRMED")),
+        )
+        .orderBy(desc(winners.createdAt))
+        .limit(5),
+    ]);
+
+    const recentWinners: RecentOperatorWinner[] = recentWinnerRows.map((w) => ({
+      drawId: w.drawId,
+      couponNumber: w.couponNumber,
+      holderName: w.holderName,
+      prizeName: w.prizeName,
+      prizeTier: w.prizeTier,
+      blockKey: w.blockKey,
+      wonAt: w.wonAt.toISOString(),
+    }));
 
     const { slot, remainingSlots, availablePrizes } = await findNextSlot(
       tx,
@@ -433,6 +474,7 @@ export async function getOperatorSnapshot(
         },
         remainingSlots,
         availablePrizes: [],
+        recentWinners,
         nextSlot: null,
         draw: null,
       };
@@ -449,6 +491,7 @@ export async function getOperatorSnapshot(
       },
       remainingSlots,
       availablePrizes,
+      recentWinners,
       nextSlot: {
         id: slot.slotId,
         number: slot.slotNumber,

@@ -1,11 +1,12 @@
-import { desc } from "drizzle-orm";
+import { desc, ilike, or } from "drizzle-orm";
+import { Search } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { auth } from "@/auth";
 import { users } from "@/db/schema";
 import { requirePageRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import {
-  CreateUserForm,
+  CreateUserModalTrigger,
   RoleBadge,
   StatusBadge,
   UserRowActions,
@@ -13,10 +14,18 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function UsersPage() {
+type Props = {
+  searchParams: Promise<{ q?: string }>;
+};
+
+export default async function UsersPage({ searchParams }: Props) {
   await requirePageRole(["ADMIN", "SUPER_ADMIN"]);
-  const session = await auth();
+  const [session, query] = await Promise.all([auth(), searchParams]);
+  const currentUserId = session?.user?.id ?? null;
   const canManageSuperAdmins = session?.user?.role === "SUPER_ADMIN";
+  const search = (query.q ?? "").trim().slice(0, 100);
+  const escaped = search.replace(/[%_\\]/g, "\\$&");
+
   const userRows = await db
     .select({
       id: users.id,
@@ -28,6 +37,11 @@ export default async function UsersPage() {
       lastLoginAt: users.lastLoginAt,
     })
     .from(users)
+    .where(
+      search
+        ? or(ilike(users.name, `%${escaped}%`), ilike(users.email, `%${escaped}%`))
+        : undefined,
+    )
     .orderBy(desc(users.createdAt))
     .limit(200);
 
@@ -38,24 +52,38 @@ export default async function UsersPage() {
           <p className="eyebrow">ADMINISTRASI</p>
           <h1>Pengguna</h1>
           <p className="page-description">
-            Buat akun internal, tetapkan role, aktifkan atau nonaktifkan akses,
-            dan reset password.
+            Kelola akun internal, tetapkan peran akses, aktifkan atau nonaktifkan pengguna, dan reset password.
           </p>
         </div>
+        <CreateUserModalTrigger />
       </div>
-
-      <section className="panel users-create-panel">
-        <div className="panel-heading">
-          <h2>Buat akun pengguna</h2>
-        </div>
-        <CreateUserForm />
-      </section>
 
       <section className="panel users-list-panel">
         <div className="panel-heading">
-          <h2>Daftar pengguna</h2>
-          <span>{userRows.length} akun (maks. 200)</span>
+          <div>
+            <p className="eyebrow">AKUN TERDAFTAR</p>
+            <h2>Daftar pengguna</h2>
+          </div>
+          <span className="readiness-score">{userRows.length} akun</span>
         </div>
+
+        <div className="events-toolbar">
+          <p className="events-result-count">
+            Menampilkan {userRows.length} akun{search ? ` untuk "${search}"` : ""}
+          </p>
+          <form action="/users" className="table-search" role="search">
+            <Search size={15} />
+            <input
+              aria-label="Cari nama atau email pengguna"
+              defaultValue={search}
+              maxLength={100}
+              name="q"
+              placeholder="Cari nama atau email..."
+            />
+            <button type="submit">Cari</button>
+          </form>
+        </div>
+
         <div className="events-table-wrap">
           <table className="events-table users-table">
             <thead>
@@ -71,7 +99,12 @@ export default async function UsersPage() {
               {userRows.map((user) => (
                 <tr key={user.id}>
                   <td>
-                    <strong>{user.name}</strong>
+                    <div className="user-name-cell">
+                      <strong>{user.name}</strong>
+                      {user.id === currentUserId && (
+                        <span className="user-self-badge">Anda</span>
+                      )}
+                    </div>
                     <small className="user-email">{user.email}</small>
                   </td>
                   <td>
@@ -102,7 +135,9 @@ export default async function UsersPage() {
               ))}
               {userRows.length === 0 && (
                 <tr>
-                  <td colSpan={5}>Belum ada akun.</td>
+                  <td colSpan={5}>
+                    {search ? "Pengguna tidak ditemukan." : "Belum ada akun."}
+                  </td>
                 </tr>
               )}
             </tbody>

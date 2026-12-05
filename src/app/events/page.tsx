@@ -83,8 +83,7 @@ export default async function EventsPage({ searchParams }: Props) {
           <p className="eyebrow">MANAJEMEN ACARA</p>
           <h1>Acara undian</h1>
           <p className="page-description">
-            Data acara tersimpan di database dan perubahan tercatat di audit
-            log.
+            Kelola seluruh acara undian, jadwal pelaksanaan, daftar kupon, dan hadiah.
           </p>
         </div>
         {canCreate && (
@@ -159,8 +158,8 @@ export default async function EventsPage({ searchParams }: Props) {
                           {statusLabels[event.status]}
                         </span>
                       </td>
-                      <td>{couponCountsByEvent.get(event.id) ?? 0}</td>
-                      <td>{prizeCountsByEvent.get(event.id) ?? 0}</td>
+                      <td>{(couponCountsByEvent.get(event.id) ?? 0).toLocaleString("id-ID")}</td>
+                      <td>{(prizeCountsByEvent.get(event.id) ?? 0).toLocaleString("id-ID")}</td>
                       <td>
                         <Link
                           className="row-action"

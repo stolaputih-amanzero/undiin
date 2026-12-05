@@ -17,7 +17,7 @@ export default async function OperatorEventPage({ params }: Props) {
   }
 
   return (
-    <AppShell>
+    <AppShell defaultCollapsed>
       <OperatorConsole eventId={eventId} initialSnapshot={snapshot} />
     </AppShell>
   );

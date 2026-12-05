@@ -29,10 +29,16 @@ const navigation = [
   { label: "Acara undian", href: "/events", icon: Gift },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  defaultCollapsed = false,
+}: {
+  children: ReactNode;
+  defaultCollapsed?: boolean;
+}) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: session, status, update } = useSession();
   const syncedRef = useRef(false);
@@ -45,12 +51,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [session, status, update]);
 
   useEffect(() => {
+    if (defaultCollapsed) return;
     try {
       setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1");
     } catch {
       // storage unavailable
     }
-  }, []);
+  }, [defaultCollapsed]);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -127,16 +134,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="workspace-switcher">
-          <span className="workspace-avatar">
-            <Sparkles size={16} />
-          </span>
-          <span className="workspace-copy">
-            <strong>Live Draw Engine</strong>
-            <small>Server-side · Terverifikasi</small>
-          </span>
-        </div>
-
         <div className="nav-section-label">MENU UTAMA</div>
         <nav className="main-nav" aria-label="Navigasi utama">
           {navigation.map((item) => {
@@ -200,15 +197,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-help">
-            <span className="help-icon">
-              <ShieldCheck size={17} />
-            </span>
-            <span>
-              <strong>Audit &amp; Integritas Aktif</strong>
-              <small>Semua undian tercatat otomatis</small>
-            </span>
-          </div>
           <div className="sidebar-divider" />
           <div className="profile-card">
             <span className="profile-avatar">{initials}</span>
@@ -261,36 +249,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="breadcrumb-slash">/</span>
             <strong>{currentSectionLabel}</strong>
           </div>
-          <div className="topbar-actions">
-            <Link className="topbar-quick-link" href="/operator">
-              <Command size={15} />
-              <span>Operator</span>
-            </Link>
-            <Link
-              className="topbar-quick-link presentation"
-              href="/presentation"
-            >
-              <MonitorPlay size={15} />
-              <span>Big Screen</span>
-            </Link>
-            <span className="topbar-divider" />
-            <div className="topbar-profile" aria-label={`Akun ${displayName}`}>
-              <span className="profile-avatar">{initials}</span>
-              <span className="topbar-profile-meta">
-                <strong>{displayName}</strong>
-                <small>{roleLabel}</small>
-              </span>
-            </div>
-          </div>
         </header>
         <main className="main-content">{children}</main>
         <footer className="app-footer">
           <span>
-            © 2026 Undiin · Sistem Undian Berhadiah Transparan &amp; Teraudit
-          </span>
-          <span>
-            <span className="footer-status" />
-            Draw Engine &amp; Audit Trail Aktif
+            © 2026 Undiin · Platform Undian Berhadiah Transparan &amp; Teraudit
           </span>
         </footer>
       </div>

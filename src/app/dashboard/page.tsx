@@ -117,23 +117,55 @@ export default async function DashboardPage() {
   const winnerCountsByEvent = new Map(
     recentWinnerCounts.map(({ eventId, total }) => [eventId, total]),
   );
-  const maxStatusCount = Math.max(1, ...Object.values(statusCounts));
+  const totalEventsDenominator = Math.max(1, totalEvents);
   const totalCoupons = couponTotalRows[0]?.total ?? 0;
+  const activeQuickEvent =
+    recentEvents.find(
+      (e) =>
+        e.status === "RUNNING" || e.status === "LOCKED" || e.status === "READY",
+    ) ?? recentEvents[0] ?? null;
 
   return (
     <AppShell>
       <div className="page-heading dashboard-heading">
         <div>
-          <p className="eyebrow">OVERVIEW</p>
+          <p className="eyebrow">RINGKASAN</p>
           <h1>Dashboard</h1>
           <p className="page-description">
-            Ringkasan event, partisipasi, hasil, dan integritas catatan undian.
+            Pantau status acara, total kupon, pemenang sah, dan akses cepat ruang kendali.
           </p>
         </div>
         <Link className="button button-primary" href="/events">
-          Lihat semua event <ArrowRight size={16} />
+          Lihat semua acara <ArrowRight size={16} />
         </Link>
       </div>
+
+      {activeQuickEvent && (
+        <section className="panel dashboard-quick-banner" aria-label="Akses cepat acara aktif">
+          <div className="dashboard-quick-copy">
+            <span className={`status-pill status-${activeQuickEvent.status.toLowerCase()}`}>
+              <span />
+              {statusLabels[activeQuickEvent.status]}
+            </span>
+            <strong>{activeQuickEvent.title}</strong>
+            <small>Jadwal: {formatEventDate(activeQuickEvent.eventAt)}</small>
+          </div>
+          <div className="dashboard-quick-actions">
+            <Link className="button button-quiet" href={`/events/${activeQuickEvent.id}`}>
+              Kelola acara
+            </Link>
+            {(activeQuickEvent.status === "LOCKED" ||
+              activeQuickEvent.status === "RUNNING") && (
+              <Link
+                className="button button-primary"
+                href={`/operator/${activeQuickEvent.id}`}
+              >
+                Buka Pusat Komando <ArrowRight size={15} />
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       <section
         aria-label="Ringkasan global"
@@ -141,13 +173,13 @@ export default async function DashboardPage() {
       >
         <article className="metric-card">
           <div className="metric-top">
-            <span className="metric-label">Total event</span>
+            <span className="metric-label">Total acara</span>
             <span className="metric-icon blue">
               <CalendarDays size={16} />
             </span>
           </div>
           <p className="metric-value">{formatNumber(totalEvents)}</p>
-          <span className="metric-detail">Semua status lifecycle</span>
+          <span className="metric-detail">Seluruh status acara</span>
         </article>
         <article className="metric-card">
           <div className="metric-top">
@@ -157,27 +189,27 @@ export default async function DashboardPage() {
             </span>
           </div>
           <p className="metric-value">{formatNumber(totalCoupons)}</p>
-          <span className="metric-detail">Terdaftar di seluruh event</span>
+          <span className="metric-detail">Terdaftar di semua acara</span>
         </article>
         <article className="metric-card">
           <div className="metric-top">
-            <span className="metric-label">Pemenang aktif</span>
+            <span className="metric-label">Pemenang sah</span>
             <span className="metric-icon green">
               <Trophy size={16} />
             </span>
           </div>
           <p className="metric-value">{formatNumber(activeWinners)}</p>
-          <span className="metric-detail">Tidak termasuk pemenang VOID</span>
+          <span className="metric-detail">Tidak termasuk pemenang dibatalkan</span>
         </article>
         <article className="metric-card">
           <div className="metric-top">
-            <span className="metric-label">Event diarsipkan</span>
+            <span className="metric-label">Acara diarsipkan</span>
             <span className="metric-icon amber">
               <Archive size={16} />
             </span>
           </div>
           <p className="metric-value">{formatNumber(statusCounts.ARCHIVED)}</p>
-          <span className="metric-detail">Catatan historis read-only</span>
+          <span className="metric-detail">Catatan historis permanen</span>
         </article>
       </section>
 
@@ -188,8 +220,8 @@ export default async function DashboardPage() {
         >
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">LIFECYCLE</p>
-              <h2 id="event-status-heading">Event berdasarkan status</h2>
+              <p className="eyebrow">DISTRIBUSI STATUS</p>
+              <h2 id="event-status-heading">Acara berdasarkan status</h2>
             </div>
             <CalendarDays size={18} />
           </div>
@@ -198,14 +230,14 @@ export default async function DashboardPage() {
               <div className="dashboard-status-row" key={status}>
                 <span>{statusLabels[status]}</span>
                 <div
-                  aria-label={`${statusLabels[status]}: ${statusCounts[status]} event`}
+                  aria-label={`${statusLabels[status]}: ${statusCounts[status]} acara`}
                   className="dashboard-status-track"
                   role="img"
                 >
                   <span
                     className={`dashboard-status-bar dashboard-status-${status.toLowerCase()}`}
                     style={{
-                      width: `${(statusCounts[status] / maxStatusCount) * 100}%`,
+                      width: `${Math.round((statusCounts[status] / totalEventsDenominator) * 100)}%`,
                     }}
                   />
                 </div>
@@ -222,31 +254,30 @@ export default async function DashboardPage() {
           <div className="panel-heading">
             <div>
               <p className="eyebrow">INTEGRITAS HASIL</p>
-              <h2 id="integrity-heading">Result integrity</h2>
+              <h2 id="integrity-heading">Ringkasan audit &amp; penyelesaian</h2>
             </div>
             <Trophy size={18} />
           </div>
           <dl className="dashboard-integrity-list">
             <div>
-              <dt>Pemenang aktif</dt>
-              <dd>{formatNumber(activeWinners)}</dd>
+              <dt>Acara berlangsung</dt>
+              <dd>{formatNumber(statusCounts.RUNNING)}</dd>
             </div>
             <div>
-              <dt>Pemenang VOID</dt>
-              <dd>{formatNumber(voidedWinners)}</dd>
+              <dt>Acara siap / dikunci</dt>
+              <dd>{formatNumber(statusCounts.READY + statusCounts.LOCKED)}</dd>
             </div>
             <div>
-              <dt>Event selesai</dt>
+              <dt>Acara selesai</dt>
               <dd>{formatNumber(statusCounts.COMPLETED)}</dd>
             </div>
             <div>
-              <dt>Event diarsipkan</dt>
-              <dd>{formatNumber(statusCounts.ARCHIVED)}</dd>
+              <dt>Pemenang dibatalkan (VOID)</dt>
+              <dd>{formatNumber(voidedWinners)}</dd>
             </div>
           </dl>
           <p className="dashboard-readonly-note">
-            Ringkasan monitoring saja. Koreksi hasil dilakukan melalui audit
-            event, bukan dari dashboard.
+            Koreksi atau pembatalan pemenang dilakukan melalui halaman Hasil &amp; Jejak Audit masing-masing acara.
           </p>
         </section>
       </div>
@@ -257,23 +288,20 @@ export default async function DashboardPage() {
       >
         <div className="panel-heading">
           <div>
-            <p className="eyebrow">AKTIVITAS</p>
-            <h2 id="recent-events-heading">Event terbaru</h2>
+            <p className="eyebrow">AKTIVITAS TERBARU</p>
+            <h2 id="recent-events-heading">Acara terbaru</h2>
           </div>
-          <Link className="button button-quiet" href="/events">
-            Semua event <ArrowRight size={15} />
-          </Link>
         </div>
         {recentEvents.length > 0 ? (
           <div className="events-table-wrap">
             <table className="events-table dashboard-recent-table">
               <thead>
                 <tr>
-                  <th>NAMA EVENT</th>
+                  <th>NAMA ACARA</th>
                   <th>STATUS</th>
                   <th>KUPON</th>
                   <th>HADIAH</th>
-                  <th>PEMENANG AKTIF</th>
+                  <th>PEMENANG SAH</th>
                   <th />
                 </tr>
               </thead>

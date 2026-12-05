@@ -463,10 +463,20 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
           className="button button-primary"
           disabled={busy || !preview || preview.duplicateCount > 0}
           onClick={() => void submit(false)}
+          title={
+            !preview
+              ? "Klik Pratinjau terlebih dahulu untuk memeriksa nomor kupon"
+              : undefined
+          }
           type="button"
         >
           Simpan {preview ? preview.total.toLocaleString("id-ID") : ""} kupon
         </button>
+        {!preview && (
+          <small className="manual-save-hint">
+            Klik <strong>Pratinjau</strong> terlebih dahulu untuk mengaktifkan tombol Simpan.
+          </small>
+        )}
       </div>
     </form>
   );

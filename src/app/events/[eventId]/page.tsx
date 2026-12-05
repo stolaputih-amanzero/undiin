@@ -213,41 +213,62 @@ export default async function EventOverviewPage({ params }: Props) {
         status={event.status}
       />
 
-      <section className="panel event-readiness-card">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">PREFLIGHT</p>
-            <h2>Kesiapan acara</h2>
+      {editable ? (
+        <section className="panel event-readiness-card">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">KESIAPAN ACARA</p>
+              <h2>Checklist sebelum mengunci acara</h2>
+            </div>
+            <span className={`readiness-status ${readinessStatusClass}`}>
+              {readinessStatusLabel}
+            </span>
           </div>
-          <span className={`readiness-status ${readinessStatusClass}`}>
-            {readinessStatusLabel}
-          </span>
-        </div>
-        <ul className="readiness-checklist">
-          {readiness.checks.map((check) => (
-            <li key={check.label}>
-              <span
-                aria-label={check.ready ? "Selesai" : "Belum"}
-                className={`readiness-check ${check.ready ? "complete" : ""}`}
-              >
-                {check.ready ? "✓" : "!"}
-              </span>
-              <span>
-                <strong>{check.label}</strong>
-                <small>{check.detail}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {editable && (
+          <ul className="readiness-checklist">
+            {readiness.checks.map((check) => (
+              <li key={check.label}>
+                <span
+                  aria-label={check.ready ? "Selesai" : "Belum"}
+                  className={`readiness-check ${check.ready ? "complete" : ""}`}
+                >
+                  {check.ready ? "✓" : "!"}
+                </span>
+                <span>
+                  <strong>{check.label}</strong>
+                  <small>{check.detail}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
           <LockEventForm canLock={readiness.isReady} eventId={event.id} />
-        )}
-        {!editable && (
-          <p className="event-locked-note">
-            Konfigurasi dan kebijakan acara tidak dapat diubah pada status ini.
-          </p>
-        )}
-      </section>
+        </section>
+      ) : (
+        <details className="panel event-readiness-collapsed">
+          <summary className="event-readiness-summary">
+            <span className="readiness-check complete">✓</span>
+            <span>
+              <strong>Seluruh syarat kesiapan acara telah terpenuhi &amp; dikunci</strong>
+              <small>
+                Konfigurasi kupon, hadiah, dan strategi undian terkunci untuk integritas pengundian. Klik untuk melihat rincian checklist.
+              </small>
+            </span>
+            <span className={`readiness-status ${readinessStatusClass}`}>
+              {readinessStatusLabel}
+            </span>
+          </summary>
+          <ul className="readiness-checklist">
+            {readiness.checks.map((check) => (
+              <li key={check.label}>
+                <span className="readiness-check complete">✓</span>
+                <span>
+                  <strong>{check.label}</strong>
+                  <small>{check.detail}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="event-detail-grid">
         <section className="panel event-summary-card">
           <div className="panel-heading">
@@ -255,8 +276,11 @@ export default async function EventOverviewPage({ params }: Props) {
               <p className="eyebrow">INFORMASI</p>
               <h2>Ringkasan acara</h2>
             </div>
-            <span className="readiness-score">
-              v{config?.configVersion ?? 1}
+            <span
+              className="readiness-score"
+              title="Versi konfigurasi acara saat ini"
+            >
+              Konfigurasi v{config?.configVersion ?? 1}
             </span>
           </div>
           <p className="event-description">
@@ -283,7 +307,7 @@ export default async function EventOverviewPage({ params }: Props) {
               <Ticket size={17} />
               <span>
                 <small>Jumlah kupon</small>
-                <strong>{couponRows[0]?.total ?? 0} kupon</strong>
+                <strong>{(couponRows[0]?.total ?? 0).toLocaleString("id-ID")} kupon</strong>
               </span>
             </div>
             <div>
