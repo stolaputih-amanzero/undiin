@@ -272,9 +272,9 @@ export async function POST(
     for (let offset = 0; offset < validatedRows.length; offset += 500) {
       const batch = validatedRows.slice(offset, offset + 500);
       await tx.insert(couponImportRows).values(
-        batch.map((row) => ({
+        batch.map((row, idx) => ({
           importId: createdImport.id,
-          rowNumber: row.rowNumber,
+          rowNumber: offset + idx + 1,
           couponNumber: row.couponNumber,
           normalizedNumber: row.normalizedNumber,
           holderName: row.holderName,

@@ -219,7 +219,25 @@ export async function parseCouponFile(
     worksheet.eachRow({ includeEmpty: true }, (row) => {
       const values: string[] = [];
       for (let column = 1; column <= worksheet.columnCount; column += 1) {
-        values.push(row.getCell(column).text);
+        const cell = row.getCell(column);
+        let text = "";
+        try {
+          text = cell.text ?? "";
+        } catch {
+          const val = cell.value;
+          if (val !== null && val !== undefined && typeof val !== "object") {
+            text = String(val);
+          } else if (
+            val &&
+            typeof val === "object" &&
+            "result" in val &&
+            val.result !== undefined &&
+            val.result !== null
+          ) {
+            text = String(val.result);
+          }
+        }
+        values.push(text);
       }
       records.push(values);
     });
