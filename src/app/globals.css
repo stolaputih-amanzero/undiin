@@ -10848,5 +10848,21 @@ textarea:focus-visible {
   max-width: 500px;
 }
 
+/* 10. Sidebar Rail & Top Breathing Room Polish */
+.app-layout.sidebar-collapsed .profile-copy {
+  display: none;
+}
+
+.app-layout.sidebar-collapsed .profile-card {
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 4px;
+}
+
+.sidebar .nav-section-label:first-of-type {
+  margin-top: 14px;
+}
+
+
 
 
