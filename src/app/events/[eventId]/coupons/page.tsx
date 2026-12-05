@@ -1,11 +1,17 @@
 import Link from "next/link";
-import { and, asc, count, desc, eq, ilike, or, inArray, sql } from "drizzle-orm";
-import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
-import { CouponRowActions } from "@/features/coupons/coupon-row-actions";
-import { CouponStatusControl } from "@/features/coupons/coupon-status-control";
+import {
+  filterAndSortCouponRanges,
+  groupCouponsIntoRanges,
+  type CouponSortDir,
+  type CouponSortField,
+  type CouponStatusFilter,
+} from "@/features/coupons/coupon-ranges";
+import { CouponRangeTable } from "@/features/coupons/coupon-range-table";
 import { CouponToolsTabs } from "@/features/coupons/coupon-tools-tabs";
 import { ResetCouponsModal } from "@/features/coupons/reset-coupons-modal";
 import { getHybridCategories } from "@/features/events/draw-strategy";
@@ -21,10 +27,40 @@ import { db } from "@/lib/db";
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    page?: string;
+    status?: string;
+    sort?: string;
+    dir?: string;
+  }>;
 };
 
 const pageSize = 50;
+
+function parseStatusFilter(raw?: string): CouponStatusFilter {
+  if (raw === "ACTIVE" || raw === "INACTIVE" || raw === "DISQUALIFIED") {
+    return raw;
+  }
+  return "ALL";
+}
+
+function parseSortField(raw?: string): CouponSortField {
+  if (
+    raw === "number" ||
+    raw === "holder" ||
+    raw === "count" ||
+    raw === "block" ||
+    raw === "status"
+  ) {
+    return raw;
+  }
+  return "number";
+}
+
+function parseSortDir(raw?: string): CouponSortDir {
+  return raw === "desc" ? "desc" : "asc";
+}
 
 const importStatusLabels = {
   PENDING: "Menunggu",
@@ -53,30 +89,20 @@ export default async function EventCouponsPage({
   }
 
   const search = (query.q ?? "").trim().slice(0, 100);
+  const statusFilter = parseStatusFilter(query.status);
+  const sortBy = parseSortField(query.sort);
+  const sortDir = parseSortDir(query.dir);
   const parsedPage = Number.parseInt(query.page ?? "1", 10);
-  const currentPage =
+  const requestedPage =
     Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-  const escapedSearch = search.replace(/[%_\\]/g, "\\$&");
-  const filter = and(
-    eq(coupons.eventId, eventId),
-    search
-      ? or(
-          ilike(coupons.couponNumber, `%${escapedSearch}%`),
-          ilike(coupons.holderName, `%${escapedSearch}%`),
-        )
-      : undefined,
-  );
 
   const [
     eventRows,
     configRows,
     prizeRows,
-    countRows,
     statusStatsRows,
     blockStatsRows,
-    firstCouponRow,
-    lastCouponRow,
-    couponRows,
+    allCouponRows,
     imports,
     pendingImports,
   ] = await Promise.all([
@@ -93,7 +119,6 @@ export default async function EventCouponsPage({
       .select({ category: prizes.category, quantity: prizes.quantity })
       .from(prizes)
       .where(eq(prizes.eventId, eventId)),
-    db.select({ total: count() }).from(coupons).where(filter),
     db
       .select({
         status: coupons.status,
@@ -110,31 +135,17 @@ export default async function EventCouponsPage({
       .from(coupons)
       .where(and(eq(coupons.eventId, eventId), eq(coupons.status, "ACTIVE"))),
     db
-      .select({ couponNumber: coupons.couponNumber })
-      .from(coupons)
-      .where(eq(coupons.eventId, eventId))
-      .orderBy(asc(coupons.normalizedNumber))
-      .limit(1),
-    db
-      .select({ couponNumber: coupons.couponNumber })
-      .from(coupons)
-      .where(eq(coupons.eventId, eventId))
-      .orderBy(desc(coupons.normalizedNumber))
-      .limit(1),
-    db
       .select({
         id: coupons.id,
         couponNumber: coupons.couponNumber,
+        normalizedNumber: coupons.normalizedNumber,
         holderName: coupons.holderName,
         blockKey: coupons.blockKey,
         status: coupons.status,
-        createdAt: coupons.createdAt,
       })
       .from(coupons)
-      .where(filter)
-      .orderBy(asc(coupons.normalizedNumber))
-      .limit(pageSize)
-      .offset((currentPage - 1) * pageSize),
+      .where(eq(coupons.eventId, eventId))
+      .orderBy(asc(coupons.normalizedNumber)),
     db
       .select({
         id: couponImports.id,
@@ -188,28 +199,41 @@ export default async function EventCouponsPage({
   const inactiveCount = Number(
     statusStatsRows.find((r) => r.status === "INACTIVE")?.total ?? 0,
   );
+  const disqualifiedCount = Number(
+    statusStatsRows.find((r) => r.status === "DISQUALIFIED")?.total ?? 0,
+  );
   const allCouponsTotal = statusStatsRows.reduce(
     (sum, r) => sum + Number(r.total ?? 0),
     0,
   );
   const currentBlockCount = Number(blockStatsRows[0]?.distinctBlocks ?? 0);
   const missingBlockCount = Number(blockStatsRows[0]?.missingBlocks ?? 0);
-  const firstCoupon = firstCouponRow[0]?.couponNumber ?? null;
-  const lastCoupon = lastCouponRow[0]?.couponNumber ?? null;
+
+  const groupedRanges = groupCouponsIntoRanges(allCouponRows);
+  const firstCoupon = groupedRanges[0]?.startNumber ?? null;
+  const lastCoupon = groupedRanges.at(-1)?.endNumber ?? null;
+
+  const filteredRanges = filterAndSortCouponRanges(groupedRanges, {
+    statusFilter,
+    search,
+    sortBy,
+    sortDir,
+  });
+  const totalRangesCount = filteredRanges.length;
+  const totalMatchingCoupons = filteredRanges.reduce(
+    (sum, r) => sum + r.count,
+    0,
+  );
+  const totalPages = Math.max(1, Math.ceil(totalRangesCount / pageSize));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const pageRanges = filteredRanges.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
 
   const isAdmin = actor.role === "ADMIN" || actor.role === "SUPER_ADMIN";
   const canEdit =
     isAdmin && (event.status === "DRAFT" || event.status === "READY");
-  const total = countRows[0]?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const queryString = search ? `&q=${encodeURIComponent(search)}` : "";
-  if (currentPage > totalPages) {
-    redirect(
-      `/events/${eventId}/coupons?page=${totalPages}${
-        search ? `&q=${encodeURIComponent(search)}` : ""
-      }`,
-    );
-  }
 
   return (
     <AppShell>
@@ -277,108 +301,40 @@ export default async function EventCouponsPage({
         <div className="panel-heading">
           <div>
             <p className="eyebrow">DAFTAR KUPON</p>
-            <h2>Kupon terdaftar</h2>
+            <h2>Kupon terdaftar (dikelompokkan per rentang)</h2>
           </div>
           <div className="coupon-panel-actions">
-            {canEdit && total > 0 && (
-              <ResetCouponsModal eventId={eventId} totalCoupons={total} />
+            {canEdit && allCouponsTotal > 0 && (
+              <ResetCouponsModal
+                eventId={eventId}
+                totalCoupons={allCouponsTotal}
+              />
             )}
             <span className="readiness-score">
-              {total.toLocaleString("id-ID")} kupon
+              {totalRangesCount.toLocaleString("id-ID")} rentang ·{" "}
+              {totalMatchingCoupons.toLocaleString("id-ID")} kupon
             </span>
           </div>
         </div>
-        <form action={`/events/${eventId}/coupons`} className="table-search">
-          <input
-            aria-label="Cari kupon atau nama pemegang"
-            defaultValue={search}
-            maxLength={100}
-            name="q"
-            placeholder="Cari nomor kupon atau nama..."
-          />
-          <button type="submit">Cari</button>
-        </form>
-        {couponRows.length > 0 ? (
-          <>
-            <div className="coupon-table-wrap">
-              <table className="events-table coupon-table">
-                <thead>
-                  <tr>
-                    <th>NOMOR KUPON</th>
-                    <th>NAMA PEMEGANG</th>
-                    <th>BLOK</th>
-                    <th>STATUS</th>
-                    {canEdit && <th>AKSI</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {couponRows.map((coupon) => (
-                    <tr key={coupon.id}>
-                      <td>
-                        <strong>{coupon.couponNumber}</strong>
-                      </td>
-                      <td>{coupon.holderName || "—"}</td>
-                      <td>{coupon.blockKey || "—"}</td>
-                      <td>
-                        <CouponStatusControl
-                          canEdit={canEdit}
-                          couponId={coupon.id}
-                          eventId={eventId}
-                          initialStatus={coupon.status}
-                        />
-                      </td>
-                      {canEdit && (
-                        <td>
-                          <CouponRowActions
-                            blockKey={coupon.blockKey}
-                            canEdit={canEdit}
-                            couponId={coupon.id}
-                            couponNumber={coupon.couponNumber}
-                            eventId={eventId}
-                            holderName={coupon.holderName}
-                          />
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="table-footer coupon-pagination">
-              <span>
-                Halaman {Math.min(currentPage, totalPages)} dari {totalPages} ·{" "}
-                {total} kupon
-              </span>
-              <div>
-                {currentPage > 1 && (
-                  <Link
-                    className="button button-quiet"
-                    href={`/events/${eventId}/coupons?page=${currentPage - 1}${queryString}`}
-                  >
-                    <ChevronLeft size={15} /> Sebelumnya
-                  </Link>
-                )}
-                {currentPage < totalPages && (
-                  <Link
-                    className="button button-quiet"
-                    href={`/events/${eventId}/coupons?page=${currentPage + 1}${queryString}`}
-                  >
-                    Berikutnya <ChevronRight size={15} />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="empty-state">
-            <h3>{search ? "Kupon tidak ditemukan" : "Belum ada kupon"}</h3>
-            <p>
-              {search
-                ? "Coba kata pencarian lain."
-                : "Unggah file CSV atau XLSX untuk mulai mengisi daftar kupon."}
-            </p>
-          </div>
-        )}
+        <CouponRangeTable
+          canEdit={canEdit}
+          currentPage={currentPage}
+          eventId={eventId}
+          ranges={pageRanges}
+          search={search}
+          sortBy={sortBy}
+          sortDir={sortDir}
+          statusCounts={{
+            all: allCouponsTotal,
+            active: activeCount,
+            inactive: inactiveCount,
+            disqualified: disqualifiedCount,
+          }}
+          statusFilter={statusFilter}
+          totalMatchingCoupons={totalMatchingCoupons}
+          totalPages={totalPages}
+          totalRangesCount={totalRangesCount}
+        />
       </section>
 
       <section className="panel coupon-import-history">
