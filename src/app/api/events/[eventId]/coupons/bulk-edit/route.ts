@@ -120,6 +120,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       kind: "UPDATED",
       updatedCount,
       autoSynced: syncResult?.synced ?? false,
+      syncedBlockCount: syncResult?.blockCount ?? 0,
+      syncedActiveCount: syncResult?.activeCount ?? 0,
     } as const;
   });
 
@@ -146,6 +148,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     success: true,
     updatedCount: outcome.updatedCount,
     autoSynced: outcome.autoSynced,
+    syncedBlockCount: outcome.syncedBlockCount,
+    syncedActiveCount: outcome.syncedActiveCount,
   });
 }
 

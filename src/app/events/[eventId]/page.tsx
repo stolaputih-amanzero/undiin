@@ -14,6 +14,8 @@ import {
 import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
+import { BlockSyncAlert } from "@/features/coupons/block-sync-alert";
+import { getHybridCategories } from "@/features/events/draw-strategy";
 import { LockEventForm } from "@/features/events/lock-event-form";
 import { DuplicateEventButton } from "@/features/events/duplicate-event-button";
 import { getEventReadiness } from "@/features/events/readiness";
@@ -106,7 +108,7 @@ export default async function EventOverviewPage({ params }: Props) {
         ),
       ),
     db
-      .selectDistinct({ blockKey: coupons.blockKey })
+      .select({ blockKey: coupons.blockKey, total: count() })
       .from(coupons)
       .where(
         and(
@@ -114,7 +116,8 @@ export default async function EventOverviewPage({ params }: Props) {
           eq(coupons.status, "ACTIVE"),
           sql`${coupons.blockKey} is not null and btrim(${coupons.blockKey}) <> ''`,
         ),
-      ),
+      )
+      .groupBy(coupons.blockKey),
   ]);
   const [event] = eventRows;
   const [config] = configRows;
@@ -127,6 +130,18 @@ export default async function EventOverviewPage({ params }: Props) {
   const canManage = canManageEvents(session?.user?.role);
   const editable =
     canManage && (event.status === "DRAFT" || event.status === "READY");
+  const hybridCategories = new Set(getHybridCategories(config?.blockStrategy));
+  const hybridPrizeSlots = activePrizeRows.reduce(
+    (sum, prize) =>
+      hybridCategories.has((prize.category ?? "").trim().toUpperCase())
+        ? sum + prize.quantity
+        : sum,
+    0,
+  );
+  const blockCounts = activeBlocks.map((b) => Number(b.total));
+  const minBlockSize = blockCounts.length > 0 ? Math.min(...blockCounts) : 0;
+  const maxBlockSize = blockCounts.length > 0 ? Math.max(...blockCounts) : 0;
+
   const readiness = getEventReadiness({
     title: event.title,
     couponCount: activeCouponRows[0]?.total ?? 0,
@@ -211,6 +226,18 @@ export default async function EventOverviewPage({ params }: Props) {
         eventId={event.id}
         presentationToken={event.presentationToken}
         status={event.status}
+      />
+
+      <BlockSyncAlert
+        activeCount={activeCouponRows[0]?.total ?? 0}
+        canEdit={editable}
+        currentBlockCount={activeBlocks.length}
+        drawStrategy={config?.drawStrategy === "HYBRID" ? "HYBRID" : "RANDOM"}
+        eventId={event.id}
+        hybridPrizeSlots={hybridPrizeSlots}
+        maxBlockSize={maxBlockSize}
+        minBlockSize={minBlockSize}
+        missingBlockCount={unassignedCouponRows[0]?.total ?? 0}
       />
 
       {editable ? (

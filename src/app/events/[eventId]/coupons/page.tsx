@@ -11,6 +11,7 @@ import {
   type CouponSortField,
   type CouponStatusFilter,
 } from "@/features/coupons/coupon-ranges";
+import { BlockSyncAlert } from "@/features/coupons/block-sync-alert";
 import { CouponRangeTable } from "@/features/coupons/coupon-range-table";
 import { CouponToolsTabs } from "@/features/coupons/coupon-tools-tabs";
 import { isAutoSyncBlocksEnabled } from "@/features/coupons/auto-block-sync";
@@ -212,6 +213,18 @@ export default async function EventCouponsPage({
   const currentBlockCount = Number(blockStatsRows[0]?.distinctBlocks ?? 0);
   const missingBlockCount = Number(blockStatsRows[0]?.missingBlocks ?? 0);
 
+  // Compute min/max coupons per block for active coupons to detect imbalances
+  const blockSizeCounts = new Map<string, number>();
+  for (const row of allCouponRows) {
+    if (row.status !== "ACTIVE") continue;
+    const bk = row.blockKey?.trim();
+    if (!bk) continue;
+    blockSizeCounts.set(bk, (blockSizeCounts.get(bk) ?? 0) + 1);
+  }
+  const blockSizes = [...blockSizeCounts.values()];
+  const minBlockSize = blockSizes.length > 0 ? Math.min(...blockSizes) : 0;
+  const maxBlockSize = blockSizes.length > 0 ? Math.max(...blockSizes) : 0;
+
   const groupedRanges = groupCouponsIntoRanges(allCouponRows);
   const firstCoupon = groupedRanges[0]?.startNumber ?? null;
   const lastCoupon = groupedRanges.at(-1)?.endNumber ?? null;
@@ -291,6 +304,18 @@ export default async function EventCouponsPage({
           </strong>
         </div>
       </section>
+
+      <BlockSyncAlert
+        activeCount={activeCount}
+        canEdit={canEdit}
+        currentBlockCount={currentBlockCount}
+        drawStrategy={drawStrategy}
+        eventId={eventId}
+        hybridPrizeSlots={hybridPrizeSlots}
+        maxBlockSize={maxBlockSize}
+        minBlockSize={minBlockSize}
+        missingBlockCount={missingBlockCount}
+      />
 
       <CouponToolsTabs
         activeCount={activeCount}

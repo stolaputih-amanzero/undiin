@@ -168,6 +168,8 @@ export async function POST(request: Request, { params }: RouteContext) {
         preview,
         updatedCount: toChange.length,
         autoSynced: syncResult?.synced ?? false,
+        syncedBlockCount: syncResult?.blockCount ?? 0,
+        syncedActiveCount: syncResult?.activeCount ?? 0,
       } as const;
     });
 
@@ -208,6 +210,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       success: true,
       updatedCount: outcome.updatedCount,
       autoSynced: outcome.autoSynced,
+      syncedBlockCount: outcome.syncedBlockCount,
+      syncedActiveCount: outcome.syncedActiveCount,
       preview: outcome.preview,
     });
   } catch (error) {

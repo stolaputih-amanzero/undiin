@@ -122,6 +122,9 @@ export function BulkCouponStatusPanel({
         error?: string;
         preview?: BulkStatusPreview;
         updatedCount?: number;
+        autoSynced?: boolean;
+        syncedBlockCount?: number;
+        syncedActiveCount?: number;
       };
       if (data.preview) {
         setPreview(data.preview);
@@ -132,9 +135,11 @@ export function BulkCouponStatusPanel({
       }
       if (!dryRun) {
         const count = data.updatedCount ?? 0;
-        const blockHint = data.preview?.hadBlocksOnChanged
-          ? " Jangan lupa klik 'Bagi Ulang Blok Otomatis' agar pembagian blok tetap seimbang."
-          : "";
+        const blockHint = data.autoSynced
+          ? ` Blok otomatis disinkronkan (${(data.syncedActiveCount ?? 0).toLocaleString("id-ID")} kupon aktif → ${data.syncedBlockCount ?? 0} blok).`
+          : data.preview?.hadBlocksOnChanged
+            ? " Klik 'Sinkronkan Blok Sekarang' agar pembagian blok tetap seimbang."
+            : "";
         setPreview(null);
         setStartNumber("");
         setEndNumber("");

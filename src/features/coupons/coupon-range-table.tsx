@@ -164,6 +164,9 @@ export function CouponRangeTable({
       const body = (await res.json()) as {
         error?: string;
         updatedCount?: number;
+        autoSynced?: boolean;
+        syncedBlockCount?: number;
+        syncedActiveCount?: number;
       };
       if (!res.ok) {
         throw new Error(body.error ?? "Gagal memperbarui rentang kupon.");
@@ -171,8 +174,11 @@ export function CouponRangeTable({
       const firstSub = subRangeCheck.matched[0]?.couponNumber ?? targetRange.startNumber;
       const lastSub =
         subRangeCheck.matched.at(-1)?.couponNumber ?? targetRange.endNumber;
+      const syncMsg = body.autoSynced
+        ? ` Blok otomatis disinkronkan (${(body.syncedActiveCount ?? 0).toLocaleString("id-ID")} kupon aktif → ${body.syncedBlockCount ?? 0} blok).`
+        : "";
       toast.success(
-        `${(body.updatedCount ?? subRangeCheck.matched.length).toLocaleString("id-ID")} kupon (${firstSub}–${lastSub}) diperbarui dan disinkronkan.`,
+        `${(body.updatedCount ?? subRangeCheck.matched.length).toLocaleString("id-ID")} kupon (${firstSub}–${lastSub}) diperbarui.${syncMsg}`,
       );
       setRangeEditOpen(false);
       setSelectedRange(null);

@@ -11625,6 +11625,50 @@ textarea:focus-visible {
   border: 1px solid #e2e8f0;
 }
 
+/* Global Block Sync Alert Banner */
+.block-sync-alert-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.block-sync-alert-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.block-sync-alert-copy {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.block-sync-alert-copy strong {
+  color: #78350f;
+  font-size: 13.5px;
+}
+
+.block-sync-alert-copy small {
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+
 
 
 
