@@ -645,26 +645,194 @@ export function PresentationLive({
         </div>
       </div>
 
-      <div className="presentation-content">
-        {event.logoUrl ? (
-          <div className="presentation-event-logo">
-            <img alt={event.title} src={event.logoUrl} />
+      <div
+        className={`presentation-content ${
+          showRemoteWelcome
+            ? "presentation-content-welcome"
+            : spotlightPrize
+              ? "presentation-content-spotlight"
+              : ""
+        }`}
+      >
+        {showRemoteWelcome ? (
+          <div className="presentation-welcome-gala">
+            <div className="presentation-welcome-left">
+              {event.logoUrl ? (
+                <div className="presentation-event-logo">
+                  <img alt={event.title} src={event.logoUrl} />
+                </div>
+              ) : (
+                <div className="presentation-brand">
+                  <span className="presentation-brand-icon">
+                    <Sparkles size={20} />
+                  </span>
+                  UNDiin<span className="presentation-brand-dot">.</span>
+                </div>
+              )}
+              <p className="presentation-overline">
+                SELAMAT DATANG · ACARA RESMI
+              </p>
+              <h1 className="presentation-welcome-title">{event.title}</h1>
+              <p className="presentation-welcome-tagline">
+                {stageTheme.tagline}
+              </p>
+
+              <div className="presentation-welcome-metrics-2x2">
+                <div className="presentation-welcome-stat">
+                  <span>KUPON TERDAFTAR</span>
+                  <strong>{activeCouponCount.toLocaleString("id-ID")}</strong>
+                </div>
+                <div className="presentation-welcome-stat">
+                  <span>JENIS HADIAH</span>
+                  <strong>{stagePrizes.length.toLocaleString("id-ID")}</strong>
+                </div>
+                <div className="presentation-welcome-stat stat-gold">
+                  <span>JUMLAH HADIAH</span>
+                  <strong>{totalPrizeQuantity.toLocaleString("id-ID")}</strong>
+                </div>
+                <div className="presentation-welcome-stat">
+                  <span>PEMENANG SAH</span>
+                  <strong>
+                    {finalizedWinners.length.toLocaleString("id-ID")}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {showcasedPrize && (
+              <div
+                className="presentation-welcome-showcase"
+                key={showcasedPrize.id}
+              >
+                <div className="presentation-showcase-top">
+                  <span className="presentation-spotlight-badge">
+                    <Sparkles size={13} /> TIER {showcasedPrize.tier} ·{" "}
+                    {showcasedPrize.category || "HADIAH UNDIAN"}
+                  </span>
+                  {stagePrizes.length > 1 && (
+                    <span className="presentation-showcase-counter">
+                      {(showcaseIndex % stagePrizes.length) + 1} /{" "}
+                      {stagePrizes.length}
+                    </span>
+                  )}
+                </div>
+
+                <div className="presentation-showcase-pedestal">
+                  <div className="presentation-pedestal-halo" aria-hidden="true" />
+                  {showcasedPrize.imageUrl ? (
+                    <img
+                      alt={showcasedPrize.name}
+                      className="presentation-showcase-hero-img"
+                      src={showcasedPrize.imageUrl}
+                    />
+                  ) : (
+                    <span className="presentation-showcase-fallback">
+                      <Gift size={64} />
+                    </span>
+                  )}
+                </div>
+
+                <div className="presentation-showcase-copy">
+                  <strong>{showcasedPrize.name}</strong>
+                  <small>
+                    {showcasedPrize.description ||
+                      `${showcasedPrize.quantity} unit hadiah istimewa siap diperebutkan.`}
+                  </small>
+                  <span className="presentation-unit-pill">
+                    <Trophy size={14} /> {showcasedPrize.quantity} UNIT TERSEDIA
+                  </span>
+                </div>
+
+                {stagePrizes.length > 1 && (
+                  <div className="presentation-showcase-progress">
+                    <div
+                      className="presentation-showcase-progress-bar"
+                      key={`bar-${showcasedPrize.id}`}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : spotlightPrize ? (
+          <div className="presentation-spotlight-gala">
+            <div className="presentation-spotlight-topbar">
+              {event.logoUrl ? (
+                <img
+                  alt={event.title}
+                  className="presentation-spotlight-mini-logo"
+                  src={event.logoUrl}
+                />
+              ) : (
+                <span className="presentation-brand-icon">
+                  <Sparkles size={16} />
+                </span>
+              )}
+              <span className="presentation-spotlight-event-name">
+                {event.title}
+              </span>
+            </div>
+
+            <div className="presentation-spotlight-hero" key={spotlightPrize.id}>
+              <div className="presentation-spotlight-media">
+                <div className="presentation-pedestal-halo featured" aria-hidden="true" />
+                {spotlightPrize.imageUrl ? (
+                  <img
+                    alt={spotlightPrize.name}
+                    className="presentation-spotlight-hero-img"
+                    src={spotlightPrize.imageUrl}
+                  />
+                ) : (
+                  <span className="presentation-showcase-fallback featured">
+                    <Trophy size={88} />
+                  </span>
+                )}
+              </div>
+
+              <div className="presentation-spotlight-details">
+                <span className="presentation-spotlight-kicker">
+                  <Sparkles size={15} /> SOROTAN HADIAH · TIER{" "}
+                  {spotlightPrize.tier} · SIAP DIUNDI SEGERA
+                </span>
+                <h2 className="presentation-spotlight-hero-title">
+                  {spotlightPrize.name}
+                </h2>
+                <p className="presentation-spotlight-hero-desc">
+                  {spotlightPrize.description ||
+                    `${spotlightPrize.quantity} unit hadiah resmi menanti pemenang beruntung pada sesi undian berikutnya.`}
+                </p>
+                <div className="presentation-spotlight-stats">
+                  <div className="presentation-spotlight-stat-box highlight">
+                    <span>JUMLAH UNIT</span>
+                    <strong>{spotlightPrize.quantity} UNIT</strong>
+                  </div>
+                  <div className="presentation-spotlight-stat-box">
+                    <span>KATEGORI</span>
+                    <strong>
+                      {spotlightPrize.category || `TIER ${spotlightPrize.tier}`}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="presentation-brand">
-            <span className="presentation-brand-icon">
-              <Sparkles size={20} />
-            </span>
-            UNDiin<span className="presentation-brand-dot">.</span>
-          </div>
-        )}
+          <>
+            {event.logoUrl ? (
+              <div className="presentation-event-logo">
+                <img alt={event.title} src={event.logoUrl} />
+              </div>
+            ) : (
+              <div className="presentation-brand">
+                <span className="presentation-brand-icon">
+                  <Sparkles size={20} />
+                </span>
+                UNDiin<span className="presentation-brand-dot">.</span>
+              </div>
+            )}
 
-        <p className="presentation-overline">
-          {showRemoteWelcome
-            ? "SELAMAT DATANG · ACARA RESMI"
-            : spotlightPrize
-              ? "SOROTAN HADIAH BERIKUTNYA"
-              : activeDraw
+            <p className="presentation-overline">
+              {activeDraw
                 ? isRolling
                   ? "MEMUTAR NOMOR ACAK · MEMILIH PEMENANG"
                   : activeDraw.status === "SELECTED"
@@ -679,91 +847,11 @@ export function PresentationLive({
                       : event.status === "ARCHIVED"
                         ? "ARSIP ACARA RESMI"
                         : "PANGGUNG SIAP · ACARA TERKUNCI"}
-        </p>
+            </p>
 
-        <h1>{event.title}</h1>
-        <p className="presentation-subtitle">{stageTheme.tagline}</p>
+            <h1>{event.title}</h1>
+            <p className="presentation-subtitle">{stageTheme.tagline}</p>
 
-        {showRemoteWelcome ? (
-          <div className="presentation-welcome-stage">
-            <div className="presentation-welcome-metrics">
-              <div className="presentation-welcome-stat">
-                <span>KUPON TERDAFTAR</span>
-                <strong>{activeCouponCount.toLocaleString("id-ID")}</strong>
-              </div>
-              <div className="presentation-welcome-stat">
-                <span>JENIS HADIAH</span>
-                <strong>{stagePrizes.length.toLocaleString("id-ID")}</strong>
-              </div>
-              <div className="presentation-welcome-stat">
-                <span>JUMLAH HADIAH</span>
-                <strong>{totalPrizeQuantity.toLocaleString("id-ID")}</strong>
-              </div>
-              <div className="presentation-welcome-stat">
-                <span>PEMENANG SAH</span>
-                <strong>{finalizedWinners.length.toLocaleString("id-ID")}</strong>
-              </div>
-            </div>
-            {showcasedPrize && (
-              <div
-                className="presentation-spotlight-card"
-                key={showcasedPrize.id}
-              >
-                {showcasedPrize.imageUrl ? (
-                  <img
-                    alt={showcasedPrize.name}
-                    className="presentation-spotlight-img"
-                    src={showcasedPrize.imageUrl}
-                  />
-                ) : (
-                  <span className="presentation-spotlight-fallback">
-                    <Gift size={40} />
-                  </span>
-                )}
-                <div className="presentation-spotlight-copy">
-                  <span className="presentation-spotlight-badge">
-                    TIER {showcasedPrize.tier} ·{" "}
-                    {showcasedPrize.category || "HADIAH UNDIAN"} ·{" "}
-                    {showcasedPrize.quantity} UNIT
-                  </span>
-                  <strong>{showcasedPrize.name}</strong>
-                  <small>
-                    {showcasedPrize.description ||
-                      `${showcasedPrize.quantity} unit siap diperebutkan`}
-                  </small>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : spotlightPrize ? (
-          <div className="presentation-spotlight-stage">
-            <div className="presentation-spotlight-card featured">
-              {spotlightPrize.imageUrl ? (
-                <img
-                  alt={spotlightPrize.name}
-                  className="presentation-spotlight-img"
-                  src={spotlightPrize.imageUrl}
-                />
-              ) : (
-                <span className="presentation-spotlight-fallback">
-                  <Trophy size={48} />
-                </span>
-              )}
-              <div className="presentation-spotlight-copy">
-                <span className="presentation-spotlight-badge">
-                  <Sparkles size={14} /> TIER {spotlightPrize.tier} · SIAP
-                  DIUNDI SEGERA
-                </span>
-                <strong>{spotlightPrize.name}</strong>
-                <small>
-                  {spotlightPrize.description ||
-                    `${spotlightPrize.quantity} unit hadiah resmi menanti pemenang beruntung.`}
-                </small>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <>
             <div className="presentation-prize-label">
               {displayedWinner?.status === "FINALIZED" ? (
                 <Trophy size={18} />
