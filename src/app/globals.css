@@ -8720,7 +8720,7 @@ textarea:focus-visible {
 .presentation-welcome-metrics {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 .presentation-welcome-stat {

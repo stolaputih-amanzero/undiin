@@ -208,6 +208,10 @@ export function PresentationLive({
   const { event, latestDraw, latestWinner, animationConfig } = snapshot;
   const finalizedWinners = snapshot.finalizedWinners ?? [];
   const stagePrizes = snapshot.stagePrizes ?? [];
+  const totalPrizeQuantity = stagePrizes.reduce(
+    (sum, prize) => sum + prize.quantity,
+    0,
+  );
   const activeCouponCount = snapshot.activeCouponCount ?? 0;
   const stageState = event.stageState ?? {
     scene: "AUTO",
@@ -689,11 +693,15 @@ export function PresentationLive({
               </div>
               <div className="presentation-welcome-stat">
                 <span>JENIS HADIAH</span>
-                <strong>{stagePrizes.length}</strong>
+                <strong>{stagePrizes.length.toLocaleString("id-ID")}</strong>
+              </div>
+              <div className="presentation-welcome-stat">
+                <span>JUMLAH HADIAH</span>
+                <strong>{totalPrizeQuantity.toLocaleString("id-ID")}</strong>
               </div>
               <div className="presentation-welcome-stat">
                 <span>PEMENANG SAH</span>
-                <strong>{finalizedWinners.length}</strong>
+                <strong>{finalizedWinners.length.toLocaleString("id-ID")}</strong>
               </div>
             </div>
             {showcasedPrize && (
@@ -715,7 +723,8 @@ export function PresentationLive({
                 <div className="presentation-spotlight-copy">
                   <span className="presentation-spotlight-badge">
                     TIER {showcasedPrize.tier} ·{" "}
-                    {showcasedPrize.category || "HADIAH UNDIAN"}
+                    {showcasedPrize.category || "HADIAH UNDIAN"} ·{" "}
+                    {showcasedPrize.quantity} UNIT
                   </span>
                   <strong>{showcasedPrize.name}</strong>
                   <small>
