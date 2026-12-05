@@ -679,6 +679,87 @@ export function playReelTickSound(
 }
 
 /**
+ * Short, suspenseful reveal sting when all rolling digits finish locking
+ * (SELECTED stage — awaiting operator verification, no full fanfare yet).
+ */
+export function playRevealStingSound(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const bus = getMasterBus(ctx);
+    const now = ctx.currentTime;
+
+    // Deep sub-boom accent
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = "sine";
+    subOsc.frequency.setValueAtTime(110, now);
+    subOsc.frequency.exponentialRampToValueAtTime(36, now + 0.45);
+    subGain.gain.setValueAtTime(0.55, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    subOsc.connect(subGain);
+    subGain.connect(bus.dry);
+    subGain.connect(bus.wet);
+    subOsc.start(now);
+    subOsc.stop(now + 0.6);
+
+    // Clean warm shimmer chord (C5 + G5 + D6) without crowd/fanfare
+    const notes = [523.25, 783.99, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.03);
+      g.gain.setValueAtTime(0.0001, now + idx * 0.03);
+      g.gain.linearRampToValueAtTime(0.14, now + idx * 0.03 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + 1.05);
+
+      const panner = createStereoPanner(ctx, (idx - 1) * 0.4);
+      osc.connect(g);
+      g.connect(panner);
+      panner.connect(bus.dry);
+      panner.connect(bus.wet);
+      osc.start(now + idx * 0.03);
+      osc.stop(now + 1.1);
+    });
+  } catch {
+    // Audio playback failed silently
+  }
+}
+
+/**
+ * Crisp, classy 2-note verification chime when operator confirms eligibility (CONFIRMED stage).
+ */
+export function playVerifiedChimeSound(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const bus = getMasterBus(ctx);
+    const now = ctx.currentTime;
+
+    const notes = [659.25, 987.77]; // E5 -> B5
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.09;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + 0.55);
+
+      osc.connect(g);
+      g.connect(bus.dry);
+      g.connect(bus.wet);
+      osc.start(t);
+      osc.stop(t + 0.6);
+    });
+  } catch {
+    // Audio playback failed silently
+  }
+}
+
+/**
  * High-Energy Arena Victory Fanfare ("DA-DA-DAAAA!!"):
  * - Massive Sub-Bass Cannon Drop + Timpani Slam + Stereo Crash Cymbal
  * - Punchy Staccato Brass Stabs into Wide Full-Orchestra Victory Chord

@@ -20,6 +20,8 @@ import {
   getAudioContext,
   playOrchestralFanfare,
   playReelTickSound,
+  playRevealStingSound,
+  playVerifiedChimeSound,
   preloadStageAudio,
   startRollingTensionSound,
   type RollingTensionController,
@@ -358,6 +360,31 @@ export function PresentationLive({
     }
   }, [animationConfig?.confettiEnabled]);
 
+  useEffect(() => {
+    return () => {
+      if (impactTimerRef.current !== undefined) {
+        window.clearTimeout(impactTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerStageImpact = useCallback(
+    (type: "stage-impact-tick" | "stage-impact-climax", durationMs: number) => {
+      if (impactTimerRef.current !== undefined) {
+        window.clearTimeout(impactTimerRef.current);
+      }
+      // Reset briefly so rapid consecutive ticks re-trigger CSS keyframe
+      setImpactClass("");
+      window.requestAnimationFrame(() => {
+        setImpactClass(type);
+        impactTimerRef.current = window.setTimeout(() => {
+          setImpactClass("");
+        }, durationMs);
+      });
+    },
+    [],
+  );
+
   const lastObservedStatusRef = useRef<string | null>(
     initialSnapshot.latestDraw?.status ?? null,
   );
@@ -375,20 +402,27 @@ export function PresentationLive({
       return;
     }
 
-    // Same draw, but operator transitioned status to CONFIRMED or FINALIZED
-    if (
-      currentStatus !== lastObservedStatusRef.current &&
-      (currentStatus === "CONFIRMED" || currentStatus === "FINALIZED")
-    ) {
+    // Same draw, operator transitioned status:
+    // - CONFIRMED: subtle verification chime only (no confetti/fanfare repeat)
+    // - FINALIZED: single grand climax (fanfare + flash + shake + confetti/fireworks)
+    if (currentStatus !== lastObservedStatusRef.current) {
       lastObservedStatusRef.current = currentStatus;
-      triggerConfetti();
-      setRevealFlashKey((prev) => prev + 1);
-      if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-        playOrchestralFanfare(
-          undefined,
-          latestDraw?.prizeTier,
-          animationConfig?.fanfareAudioUrl,
-        );
+
+      if (currentStatus === "CONFIRMED") {
+        if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+          playVerifiedChimeSound();
+        }
+      } else if (currentStatus === "FINALIZED") {
+        triggerConfetti();
+        setRevealFlashKey((prev) => prev + 1);
+        triggerStageImpact("stage-impact-climax", 680);
+        if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+          playOrchestralFanfare(
+            undefined,
+            latestDraw?.prizeTier,
+            animationConfig?.fanfareAudioUrl,
+          );
+        }
       }
     }
   }, [
@@ -396,6 +430,7 @@ export function PresentationLive({
     latestDraw?.status,
     latestDraw?.prizeTier,
     triggerConfetti,
+    triggerStageImpact,
     soundMuted,
     animationConfig?.soundEnabled,
     animationConfig?.fanfareAudioUrl,
@@ -438,31 +473,6 @@ export function PresentationLive({
     simulationKey,
   ]);
 
-  useEffect(() => {
-    return () => {
-      if (impactTimerRef.current !== undefined) {
-        window.clearTimeout(impactTimerRef.current);
-      }
-    };
-  }, []);
-
-  const triggerStageImpact = useCallback(
-    (type: "stage-impact-tick" | "stage-impact-climax", durationMs: number) => {
-      if (impactTimerRef.current !== undefined) {
-        window.clearTimeout(impactTimerRef.current);
-      }
-      // Reset briefly so rapid consecutive ticks re-trigger CSS keyframe
-      setImpactClass("");
-      window.requestAnimationFrame(() => {
-        setImpactClass(type);
-        impactTimerRef.current = window.setTimeout(() => {
-          setImpactClass("");
-        }, durationMs);
-      });
-    },
-    [],
-  );
-
   const handleDigitStop = useCallback(
     (digitIndex: number) => {
       const totalDigits =
@@ -497,21 +507,35 @@ export function PresentationLive({
   const handleComplete = useCallback(() => {
     tensionRef.current?.stop();
     tensionRef.current = null;
+    const wasSimulation = simulationActive;
     setSimulationActive(false);
     if (displayedWinner) {
       setCompletedDrawIds((prev) => new Set(prev).add(displayedWinner.id));
     }
-    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
-      playOrchestralFanfare(
-        undefined,
-        displayedWinner?.prizeTier,
-        animationConfig?.fanfareAudioUrl,
-      );
+
+    if (wasSimulation) {
+      // Simulation ("Simulasi Putar") plays full climax so organizers can preview everything
+      if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+        playOrchestralFanfare(
+          undefined,
+          displayedWinner?.prizeTier,
+          animationConfig?.fanfareAudioUrl,
+        );
+      }
+      setRevealFlashKey((prev) => prev + 1);
+      triggerStageImpact("stage-impact-climax", 680);
+      triggerConfetti();
+      return;
     }
-    setRevealFlashKey((prev) => prev + 1);
+
+    // Live Draw (SELECTED): play crisp reveal sting + impact only;
+    // full fanfare + confetti/fireworks fire once when operator finalizes (FINALIZED).
+    if (!soundMuted && (animationConfig?.soundEnabled ?? true)) {
+      playRevealStingSound();
+    }
     triggerStageImpact("stage-impact-climax", 680);
-    triggerConfetti();
   }, [
+    simulationActive,
     displayedWinner,
     soundMuted,
     animationConfig,
