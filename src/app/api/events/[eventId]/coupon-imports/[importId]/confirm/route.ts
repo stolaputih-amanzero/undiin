@@ -96,18 +96,25 @@ export async function POST(_request: Request, { params }: RouteContext) {
     for (let offset = 0; offset < validRows.length; offset += 500) {
       const batch = validRows.slice(offset, offset + 500);
       await tx.insert(coupons).values(
-        batch.map((row) => ({
-          eventId,
-          couponNumber: row.couponNumber,
-          normalizedNumber: row.normalizedNumber,
-          holderName: row.holderName,
-          phone: row.phone,
-          email: row.email,
-          blockKey: row.blockKey,
-          status: "ACTIVE" as const,
-          sourceImportId: importId,
-          metadata: row.metadata,
-        })),
+        batch.map((row) => {
+          const meta = row.metadata as Record<string, unknown> | null;
+          const status =
+            meta?.importStatus === "INACTIVE"
+              ? ("INACTIVE" as const)
+              : ("ACTIVE" as const);
+          return {
+            eventId,
+            couponNumber: row.couponNumber,
+            normalizedNumber: row.normalizedNumber,
+            holderName: row.holderName,
+            phone: row.phone,
+            email: row.email,
+            blockKey: status === "INACTIVE" ? null : row.blockKey,
+            status,
+            sourceImportId: importId,
+            metadata: row.metadata,
+          };
+        }),
       );
     }
 

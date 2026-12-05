@@ -21,12 +21,15 @@ type PreviewRow = {
   couponNumber: string;
   holderName: string | null;
   blockKey: string | null;
+  couponStatus?: "ACTIVE" | "INACTIVE";
   errors?: string[];
 };
 
 type ImportPreview = ImportListItem & {
   importId: string;
   status: string;
+  activeRows?: number;
+  inactiveRows?: number;
   validPreview: PreviewRow[];
   invalidPreview: PreviewRow[];
   errorCounts?: Record<string, number>;
@@ -42,6 +45,8 @@ type ApiResult = {
   status?: string;
   totalRows?: number;
   validRows?: number;
+  activeRows?: number;
+  inactiveRows?: number;
   invalidRows?: number;
   validPreview?: PreviewRow[];
   invalidPreview?: PreviewRow[];
@@ -55,6 +60,7 @@ const previewRowSchema = z.object({
   couponNumber: z.string(),
   holderName: z.string().nullable(),
   blockKey: z.string().nullable(),
+  couponStatus: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   errors: z.array(z.string()).optional(),
 });
 const apiResultSchema = z.object({
@@ -68,6 +74,7 @@ const apiResultSchema = z.object({
       phone: z.string().optional(),
       email: z.string().optional(),
       blockKey: z.string().optional(),
+      status: z.string().optional(),
       notes: z.string().optional(),
     })
     .optional(),
@@ -75,6 +82,8 @@ const apiResultSchema = z.object({
   status: z.string().optional(),
   totalRows: z.number().optional(),
   validRows: z.number().optional(),
+  activeRows: z.number().optional(),
+  inactiveRows: z.number().optional(),
   invalidRows: z.number().optional(),
   validPreview: z.array(previewRowSchema).optional(),
   invalidPreview: z.array(previewRowSchema).optional(),
@@ -89,7 +98,8 @@ const mappingFields: Array<{
   required?: boolean;
 }> = [
   { key: "couponNumber", label: "Nomor kupon", required: true },
-  { key: "holderName", label: "Nama pemegang" },
+  { key: "holderName", label: "Nama pemegang / pembeli" },
+  { key: "status", label: "Status / Remarks (PAID = Aktif)" },
   { key: "phone", label: "Telepon" },
   { key: "email", label: "Email" },
   { key: "blockKey", label: "Blok" },
@@ -116,6 +126,7 @@ export function CouponImportPanel({
     useState<Partial<CouponColumnMapping>>(emptyMapping);
   const [blockMode, setBlockMode] = useState<CouponBlockMode>("none");
   const [blockSize, setBlockSize] = useState("1000");
+  const [expandRanges, setExpandRanges] = useState(true);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -242,11 +253,13 @@ export function CouponImportPanel({
         phone: mapping.phone,
         email: mapping.email,
         blockKey: mapping.blockKey,
+        status: mapping.status,
         notes: mapping.notes,
       }),
     );
     formData.set("blockMode", blockMode);
     formData.set("blockSize", blockSize);
+    formData.set("expandRanges", expandRanges ? "true" : "false");
 
     try {
       const response = await fetch(`/api/events/${eventId}/coupon-imports`, {
@@ -264,6 +277,8 @@ export function CouponImportPanel({
         status: result.status ?? "INVALID",
         totalRows: result.totalRows ?? 0,
         validRows: result.validRows ?? 0,
+        activeRows: result.activeRows,
+        inactiveRows: result.inactiveRows,
         invalidRows: result.invalidRows ?? 0,
         validPreview: result.validPreview ?? [],
         invalidPreview: result.invalidPreview ?? [],
@@ -528,6 +543,18 @@ export function CouponImportPanel({
               </small>
             </label>
           )}
+          <label className="poka-inline-checkbox">
+            <input
+              checked={expandRanges}
+              disabled={busy}
+              onChange={(event) => setExpandRanges(event.target.checked)}
+              type="checkbox"
+            />
+            <span>
+              <strong>Pecah rentang kupon otomatis</strong> (contoh:{" "}
+              <code>0001 - 0010</code> → 10 kupon satuan)
+            </span>
+          </label>
           <button
             className="button button-primary"
             disabled={busy || !mapping.couponNumber}
@@ -569,13 +596,24 @@ export function CouponImportPanel({
           <h3>Preview: {preview.filename}</h3>
           <div className="coupon-import-counts">
             <span>
-              Total <strong>{preview.totalRows}</strong>
+              Total <strong>{preview.totalRows.toLocaleString("id-ID")}</strong>
             </span>
             <span>
-              Valid <strong>{preview.validRows}</strong>
+              Valid <strong>{preview.validRows.toLocaleString("id-ID")}</strong>
             </span>
+            {typeof preview.activeRows === "number" && (
+              <span>
+                Aktif <strong>{preview.activeRows.toLocaleString("id-ID")}</strong>
+              </span>
+            )}
+            {typeof preview.inactiveRows === "number" && preview.inactiveRows > 0 && (
+              <span>
+                Nonaktif{" "}
+                <strong>{preview.inactiveRows.toLocaleString("id-ID")}</strong>
+              </span>
+            )}
             <span>
-              Invalid <strong>{preview.invalidRows}</strong>
+              Invalid <strong>{preview.invalidRows.toLocaleString("id-ID")}</strong>
             </span>
           </div>
           {preview.invalidRows > 0 && (

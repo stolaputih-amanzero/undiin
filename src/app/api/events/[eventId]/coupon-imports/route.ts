@@ -12,6 +12,7 @@ import {
 import { authorizeCoupons } from "@/features/coupons/api-auth";
 import {
   CouponFileError,
+  extractCandidateNormalizedNumbers,
   inferCouponColumnMapping,
   parseCouponFile,
   validateCouponRows,
@@ -30,6 +31,7 @@ const mappingSchema = z
     phone: z.string().trim().max(100).optional(),
     email: z.string().trim().max(100).optional(),
     blockKey: z.string().trim().max(100).optional(),
+    status: z.string().trim().max(100).optional(),
     notes: z.string().trim().max(100).optional(),
   })
   .strict();
@@ -53,6 +55,7 @@ function previewRows(
       couponNumber: row.couponNumber,
       holderName: row.holderName,
       blockKey: row.blockKey,
+      couponStatus: row.couponStatus,
       errors: row.errors,
     }));
 }
@@ -161,12 +164,15 @@ export async function POST(
     ...(mappingResult.data.blockKey
       ? { blockKey: mappingResult.data.blockKey }
       : {}),
+    ...(mappingResult.data.status ? { status: mappingResult.data.status } : {}),
     ...(mappingResult.data.notes ? { notes: mappingResult.data.notes } : {}),
   };
+  const expandRanges = formData.get("expandRanges") !== "false";
   const options: CouponImportOptions = {
     mapping,
     blockMode: blockModeResult.data,
     blockSize: blockSizeResult.success ? blockSizeResult.data : 1_000,
+    expandRanges,
   };
   if (
     !parsedFile.headers.includes(mapping.couponNumber) ||
@@ -204,32 +210,26 @@ export async function POST(
       return { kind: "NOT_EDITABLE" } as const;
     }
 
-    const candidateNumbers = [
-      ...new Set(
-        parsedFile.rows
-          .map(({ values }) =>
-            (values[mapping.couponNumber] ?? "")
-              .trim()
-              .toLocaleUpperCase("en-US"),
-          )
-          .filter((number) =>
-            /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(number),
+    const candidateNumbers = extractCandidateNormalizedNumbers(
+      parsedFile.rows,
+      options,
+    );
+    const existingNumbers = new Set<string>();
+    for (let offset = 0; offset < candidateNumbers.length; offset += 1000) {
+      const batch = candidateNumbers.slice(offset, offset + 1000);
+      const existingRows = await tx
+        .select({ number: coupons.normalizedNumber })
+        .from(coupons)
+        .where(
+          and(
+            eq(coupons.eventId, eventId),
+            inArray(coupons.normalizedNumber, batch),
           ),
-      ),
-    ];
-    const existingRows =
-      candidateNumbers.length > 0
-        ? await tx
-            .select({ number: coupons.normalizedNumber })
-            .from(coupons)
-            .where(
-              and(
-                eq(coupons.eventId, eventId),
-                inArray(coupons.normalizedNumber, candidateNumbers),
-              ),
-            )
-        : [];
-    const existingNumbers = new Set(existingRows.map(({ number }) => number));
+        );
+      for (const row of existingRows) {
+        existingNumbers.add(row.number);
+      }
+    }
     const validatedRows = validateCouponRows(
       parsedFile.rows,
       options,
@@ -237,6 +237,10 @@ export async function POST(
     );
     const validRows = validatedRows.filter((row) => row.isValid);
     const invalidRows = validatedRows.length - validRows.length;
+    const activeValidRows = validRows.filter(
+      (row) => row.couponStatus === "ACTIVE",
+    ).length;
+    const inactiveValidRows = validRows.length - activeValidRows;
     const status = invalidRows === 0 ? "VALID" : "INVALID";
     const errorCounts = new Map<string, number>();
     for (const row of validatedRows) {
@@ -300,14 +304,16 @@ export async function POST(
       },
     });
 
-    return {
-      kind: "CREATED",
-      importId: createdImport.id,
-      status,
-      totalRows: validatedRows.length,
-      validRows: validRows.length,
-      invalidRows,
-      validPreview: previewRows(validatedRows, true),
+      return {
+        kind: "CREATED",
+        importId: createdImport.id,
+        status,
+        totalRows: validatedRows.length,
+        validRows: validRows.length,
+        activeRows: activeValidRows,
+        inactiveRows: inactiveValidRows,
+        invalidRows,
+        validPreview: previewRows(validatedRows, true),
       invalidPreview: previewRows(validatedRows, false),
       errorCounts: Object.fromEntries(errorCounts),
     } as const;
