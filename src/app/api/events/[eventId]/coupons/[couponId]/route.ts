@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditLogs, coupons, events } from "@/db/schema";
 import { authorizeCoupons } from "@/features/coupons/api-auth";
+import { rebalanceEventBlocksIfAutoSync } from "@/features/coupons/auto-block-sync";
 import { db } from "@/lib/db";
 
 type RouteContext = {
@@ -182,6 +183,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         status: updated.status,
       },
     });
+
+    await rebalanceEventBlocksIfAutoSync(tx, eventId);
 
     return { kind: "UPDATED", coupon: updated } as const;
   });

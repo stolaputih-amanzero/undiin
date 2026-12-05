@@ -16,6 +16,7 @@ const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 const autoBlocksSchema = z.object({
   blockCount: z.coerce.number().int().min(1).max(10_000).optional(),
+  autoSyncBlocks: z.boolean().optional(),
   dryRun: z.boolean().optional(),
 });
 
@@ -53,7 +54,10 @@ export async function POST(request: Request, { params }: RouteContext) {
 
       const [configRows, prizeRows, allCoupons] = await Promise.all([
         tx
-          .select({ blockStrategy: eventConfigs.blockStrategy })
+          .select({
+            id: eventConfigs.id,
+            blockStrategy: eventConfigs.blockStrategy,
+          })
           .from(eventConfigs)
           .where(eq(eventConfigs.eventId, eventId))
           .limit(1),
@@ -139,6 +143,27 @@ export async function POST(request: Request, { params }: RouteContext) {
           .where(
             and(eq(coupons.eventId, eventId), ne(coupons.status, "ACTIVE")),
           );
+      }
+
+      // Persist autoSyncBlocks preference (defaults to true when applying auto-blocks)
+      if (configRows[0]?.id) {
+        const existingStrategy =
+          configRows[0].blockStrategy &&
+          typeof configRows[0].blockStrategy === "object"
+            ? configRows[0].blockStrategy
+            : {};
+        const nextAutoSync = parsed.data.autoSyncBlocks ?? true;
+        await tx
+          .update(eventConfigs)
+          .set({
+            blockStrategy: {
+              ...existingStrategy,
+              autoSyncBlocks: nextAutoSync,
+              autoBlockCount: distribution.blockCount,
+            },
+            updatedAt: now,
+          })
+          .where(eq(eventConfigs.id, configRows[0].id));
       }
 
       await tx.insert(auditLogs).values({

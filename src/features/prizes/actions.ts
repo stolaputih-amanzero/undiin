@@ -12,6 +12,7 @@ import {
   prizeSlots,
 } from "@/db/schema";
 import { db } from "@/lib/db";
+import { rebalanceEventBlocksIfAutoSync } from "@/features/coupons/auto-block-sync";
 import { requireRole } from "@/lib/auth/require-role";
 
 export type PrizeFormState = {
@@ -74,6 +75,7 @@ function revalidatePrizePages(eventId: string) {
   revalidatePath("/events");
   revalidatePath(`/events/${eventId}`);
   revalidatePath(`/events/${eventId}/prizes`);
+  revalidatePath(`/events/${eventId}/coupons`);
 }
 
 async function syncPrizeSlots(
@@ -208,6 +210,7 @@ export async function savePrize(
         updatedAt: new Date(),
       })
       .where(eq(eventConfigs.eventId, event.id));
+    await rebalanceEventBlocksIfAutoSync(tx, event.id);
     return "SAVED" as const;
   });
 
@@ -338,6 +341,7 @@ export async function saveBatchPrizes(
       })
       .where(eq(eventConfigs.eventId, event.id));
 
+    await rebalanceEventBlocksIfAutoSync(tx, event.id);
     return { kind: "SUCCESS", count: items.length } as const;
   });
 
@@ -517,6 +521,7 @@ export async function deletePrize(
         updatedAt: new Date(),
       })
       .where(eq(eventConfigs.eventId, event.id));
+    await rebalanceEventBlocksIfAutoSync(tx, event.id);
     return "DELETED" as const;
   });
 

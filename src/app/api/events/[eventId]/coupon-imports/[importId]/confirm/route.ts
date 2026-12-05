@@ -8,6 +8,7 @@ import {
   events,
 } from "@/db/schema";
 import { authorizeCoupons } from "@/features/coupons/api-auth";
+import { rebalanceEventBlocksIfAutoSync } from "@/features/coupons/auto-block-sync";
 import { db } from "@/lib/db";
 
 type RouteContext = {
@@ -143,6 +144,8 @@ export async function POST(_request: Request, { params }: RouteContext) {
         invalidRows: importRecord.invalidRows,
       },
     });
+
+    await rebalanceEventBlocksIfAutoSync(tx, eventId);
 
     return { kind: "IMPORTED", importedRows: validRows.length } as const;
   });

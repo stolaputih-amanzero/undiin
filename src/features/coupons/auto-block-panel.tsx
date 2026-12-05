@@ -40,6 +40,7 @@ type Props = {
   inactiveCount: number;
   currentBlockCount: number;
   missingBlockCount: number;
+  initialAutoSyncBlocks?: boolean;
 };
 
 export function AutoBlockPanel({
@@ -52,6 +53,7 @@ export function AutoBlockPanel({
   inactiveCount,
   currentBlockCount,
   missingBlockCount,
+  initialAutoSyncBlocks = false,
 }: Props) {
   const router = useRouter();
   const recommendedBlocks =
@@ -64,6 +66,7 @@ export function AutoBlockPanel({
   const [blockCountInput, setBlockCountInput] = useState(
     String(recommendedBlocks),
   );
+  const [autoSyncBlocks, setAutoSyncBlocks] = useState(initialAutoSyncBlocks);
   const [preview, setPreview] = useState<AutoBlockPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +124,11 @@ export function AutoBlockPanel({
       const res = await fetch(`/api/events/${eventId}/coupons/auto-blocks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ blockCount: parsedBlockCount, dryRun }),
+        body: JSON.stringify({
+          blockCount: parsedBlockCount,
+          autoSyncBlocks,
+          dryRun,
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -235,6 +242,22 @@ export function AutoBlockPanel({
           </button>
         )}
       </div>
+
+      <label className="poka-inline-checkbox">
+        <input
+          checked={autoSyncBlocks}
+          disabled={busy || activeCount === 0}
+          onChange={(e) => {
+            setAutoSyncBlocks(e.target.checked);
+            setSuccess(null);
+          }}
+          type="checkbox"
+        />
+        <span>
+          <strong>Auto-sinkronkan blok</strong> setiap kali ada perubahan kupon
+          (tambah/aktif/nonaktif/edit rentang) atau perubahan jumlah hadiah
+        </span>
+      </label>
 
       {liveCalc.summary && (
         <div className="poka-formula-pill">

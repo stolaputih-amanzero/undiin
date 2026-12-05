@@ -34,6 +34,7 @@ type Props = {
   missingBlockCount: number;
   hybridPrizeSlots: number;
   hybridCategories: string[];
+  autoSyncBlocks?: boolean;
   drawStrategy: "RANDOM" | "HYBRID";
   firstCoupon: string | null;
   lastCoupon: string | null;
@@ -50,6 +51,7 @@ export function CouponToolsTabs({
   missingBlockCount,
   hybridPrizeSlots,
   hybridCategories,
+  autoSyncBlocks = false,
   drawStrategy,
   firstCoupon,
   lastCoupon,
@@ -179,6 +181,7 @@ export function CouponToolsTabs({
             hybridCategories={hybridCategories}
             hybridPrizeSlots={hybridPrizeSlots}
             inactiveCount={inactiveCount}
+            initialAutoSyncBlocks={autoSyncBlocks}
             missingBlockCount={missingBlockCount}
           />
         )}

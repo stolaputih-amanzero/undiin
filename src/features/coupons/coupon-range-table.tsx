@@ -507,34 +507,97 @@ export function CouponRangeTable({
                       onSubmit={(e) => void saveRangeEdit(e, activeModalRange)}
                     >
                       <div className="coupon-range-edit-grid">
-                        <label className="form-field">
-                          <span>Dari Nomor (Sub-rentang)</span>
-                          <input
-                            maxLength={128}
-                            onChange={(e) => {
-                              setSubStart(e.target.value);
-                              setRangeError(null);
-                            }}
-                            placeholder={activeModalRange.startNumber}
-                            required
-                            type="text"
-                            value={subStart}
-                          />
-                        </label>
-                        <label className="form-field">
-                          <span>Sampai Nomor (Sub-rentang)</span>
-                          <input
-                            maxLength={128}
-                            onChange={(e) => {
-                              setSubEnd(e.target.value);
-                              setRangeError(null);
-                            }}
-                            placeholder={activeModalRange.endNumber}
-                            required
-                            type="text"
-                            value={subEnd}
-                          />
-                        </label>
+                        {activeModalRange.items.length <= 500 ? (
+                          <>
+                            <label className="form-field">
+                              <span>Dari Nomor (Sub-rentang)</span>
+                              <select
+                                onChange={(e) => {
+                                  const nextStart = e.target.value;
+                                  setSubStart(nextStart);
+                                  setRangeError(null);
+                                  // Poka-Yoke: if end < new start, clamp end up to new start automatically
+                                  const startIdx = activeModalRange.items.findIndex(
+                                    (it) => it.couponNumber === nextStart,
+                                  );
+                                  const endIdx = activeModalRange.items.findIndex(
+                                    (it) => it.couponNumber === subEnd,
+                                  );
+                                  if (startIdx >= 0 && endIdx < startIdx) {
+                                    setSubEnd(nextStart);
+                                  }
+                                }}
+                                value={subStart}
+                              >
+                                {activeModalRange.items.map((item) => (
+                                  <option key={item.id} value={item.couponNumber}>
+                                    {item.couponNumber}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="form-field">
+                              <span>Sampai Nomor (Sub-rentang)</span>
+                              <select
+                                onChange={(e) => {
+                                  setSubEnd(e.target.value);
+                                  setRangeError(null);
+                                }}
+                                value={subEnd}
+                              >
+                                {(() => {
+                                  const startIdx = Math.max(
+                                    0,
+                                    activeModalRange.items.findIndex(
+                                      (it) => it.couponNumber === subStart,
+                                    ),
+                                  );
+                                  return activeModalRange.items
+                                    .slice(startIdx)
+                                    .map((item) => (
+                                      <option
+                                        key={item.id}
+                                        value={item.couponNumber}
+                                      >
+                                        {item.couponNumber}
+                                      </option>
+                                    ));
+                                })()}
+                              </select>
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            <label className="form-field">
+                              <span>Dari Nomor (Sub-rentang)</span>
+                              <input
+                                maxLength={128}
+                                onChange={(e) => {
+                                  setSubStart(e.target.value);
+                                  setRangeError(null);
+                                }}
+                                placeholder={activeModalRange.startNumber}
+                                required
+                                type="text"
+                                value={subStart}
+                              />
+                            </label>
+                            <label className="form-field">
+                              <span>Sampai Nomor (Sub-rentang)</span>
+                              <input
+                                maxLength={128}
+                                onChange={(e) => {
+                                  setSubEnd(e.target.value);
+                                  setRangeError(null);
+                                }}
+                                placeholder={activeModalRange.endNumber}
+                                required
+                                type="text"
+                                value={subEnd}
+                              />
+                            </label>
+                          </>
+                        )}
                         <label className="form-field">
                           <span>Nama Pemegang (kosongkan jika tidak ada)</span>
                           <input

@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auditLogs, coupons, events } from "@/db/schema";
 import { authorizeCoupons } from "@/features/coupons/api-auth";
+import { rebalanceEventBlocksIfAutoSync } from "@/features/coupons/auto-block-sync";
 import {
   buildManualCoupons,
   ManualGenerateError,
@@ -116,6 +117,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         blockMode: parsed.data.blockMode,
       },
     });
+    await rebalanceEventBlocksIfAutoSync(tx, eventId);
     return { kind: "CREATED", preview } as const;
   });
 

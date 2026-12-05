@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auditLogs, coupons, events } from "@/db/schema";
 import { authorizeCoupons } from "@/features/coupons/api-auth";
+import { rebalanceEventBlocksIfAutoSync } from "@/features/coupons/auto-block-sync";
 import {
   CouponBlockError,
   filterCouponsByList,
@@ -160,7 +161,14 @@ export async function POST(request: Request, { params }: RouteContext) {
         },
       });
 
-      return { kind: "UPDATED", preview, updatedCount: toChange.length } as const;
+      const syncResult = await rebalanceEventBlocksIfAutoSync(tx, eventId);
+
+      return {
+        kind: "UPDATED",
+        preview,
+        updatedCount: toChange.length,
+        autoSynced: syncResult?.synced ?? false,
+      } as const;
     });
 
     if (outcome.kind === "NOT_FOUND") {
@@ -199,6 +207,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     return Response.json({
       success: true,
       updatedCount: outcome.updatedCount,
+      autoSynced: outcome.autoSynced,
       preview: outcome.preview,
     });
   } catch (error) {

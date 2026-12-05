@@ -13,6 +13,7 @@ import {
 } from "@/features/coupons/coupon-ranges";
 import { CouponRangeTable } from "@/features/coupons/coupon-range-table";
 import { CouponToolsTabs } from "@/features/coupons/coupon-tools-tabs";
+import { isAutoSyncBlocksEnabled } from "@/features/coupons/auto-block-sync";
 import { ResetCouponsModal } from "@/features/coupons/reset-coupons-modal";
 import { getHybridCategories } from "@/features/events/draw-strategy";
 import { requirePageRole } from "@/lib/auth/require-role";
@@ -186,6 +187,7 @@ export default async function EventCouponsPage({
 
   const config = configRows[0];
   const drawStrategy = config?.drawStrategy ?? "RANDOM";
+  const autoSyncBlocks = isAutoSyncBlocksEnabled(config?.blockStrategy);
   const hybridCategories = getHybridCategories(config?.blockStrategy);
   const hybridCategorySet = new Set(hybridCategories);
   const hybridPrizeSlots = prizeRows.reduce((sum, prize) => {
@@ -284,6 +286,7 @@ export default async function EventCouponsPage({
       <CouponToolsTabs
         activeCount={activeCount}
         allCouponsTotal={allCouponsTotal}
+        autoSyncBlocks={autoSyncBlocks}
         canEdit={canEdit}
         currentBlockCount={currentBlockCount}
         drawStrategy={drawStrategy}
