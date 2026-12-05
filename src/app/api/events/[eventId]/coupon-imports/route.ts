@@ -312,11 +312,24 @@ export async function POST(
         validRows: validRows.length,
         activeRows: activeValidRows,
         inactiveRows: inactiveValidRows,
+        firstCoupon: validRows[0]?.couponNumber ?? null,
+        lastCoupon: validRows.at(-1)?.couponNumber ?? null,
         invalidRows,
         validPreview: previewRows(validatedRows, true),
-      invalidPreview: previewRows(validatedRows, false),
-      errorCounts: Object.fromEntries(errorCounts),
-    } as const;
+        inactivePreview: validRows
+          .filter((r) => r.couponStatus === "INACTIVE")
+          .slice(0, 8)
+          .map((row, idx) => ({
+            rowNumber: idx + 1,
+            couponNumber: row.couponNumber,
+            holderName: row.holderName,
+            blockKey: row.blockKey,
+            couponStatus: row.couponStatus,
+            errors: row.errors,
+          })),
+        invalidPreview: previewRows(validatedRows, false),
+        errorCounts: Object.fromEntries(errorCounts),
+      } as const;
   });
 
   if (outcome.kind === "NOT_FOUND") {

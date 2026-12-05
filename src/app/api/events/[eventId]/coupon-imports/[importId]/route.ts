@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   auditLogs,
@@ -40,13 +40,21 @@ export async function GET(_request: Request, { params }: RouteContext) {
     );
   }
 
-  const [validRows, invalidRows] = await Promise.all([
+  const [
+    validRows,
+    inactiveSampleRows,
+    invalidRows,
+    firstValidRow,
+    lastValidRow,
+    statusSplitRow,
+  ] = await Promise.all([
     db
       .select({
         rowNumber: couponImportRows.rowNumber,
         couponNumber: couponImportRows.couponNumber,
         holderName: couponImportRows.holderName,
         blockKey: couponImportRows.blockKey,
+        metadata: couponImportRows.metadata,
       })
       .from(couponImportRows)
       .where(
@@ -57,6 +65,24 @@ export async function GET(_request: Request, { params }: RouteContext) {
       )
       .orderBy(asc(couponImportRows.rowNumber))
       .limit(20),
+    db
+      .select({
+        rowNumber: couponImportRows.rowNumber,
+        couponNumber: couponImportRows.couponNumber,
+        holderName: couponImportRows.holderName,
+        blockKey: couponImportRows.blockKey,
+        metadata: couponImportRows.metadata,
+      })
+      .from(couponImportRows)
+      .where(
+        and(
+          eq(couponImportRows.importId, importId),
+          eq(couponImportRows.isValid, true),
+          sql`${couponImportRows.metadata}->>'importStatus' = 'INACTIVE'`,
+        ),
+      )
+      .orderBy(asc(couponImportRows.rowNumber))
+      .limit(8),
     db
       .select({
         rowNumber: couponImportRows.rowNumber,
@@ -74,7 +100,61 @@ export async function GET(_request: Request, { params }: RouteContext) {
       )
       .orderBy(asc(couponImportRows.rowNumber))
       .limit(100),
+    db
+      .select({ couponNumber: couponImportRows.couponNumber })
+      .from(couponImportRows)
+      .where(
+        and(
+          eq(couponImportRows.importId, importId),
+          eq(couponImportRows.isValid, true),
+        ),
+      )
+      .orderBy(asc(couponImportRows.rowNumber))
+      .limit(1),
+    db
+      .select({ couponNumber: couponImportRows.couponNumber })
+      .from(couponImportRows)
+      .where(
+        and(
+          eq(couponImportRows.importId, importId),
+          eq(couponImportRows.isValid, true),
+        ),
+      )
+      .orderBy(desc(couponImportRows.rowNumber))
+      .limit(1),
+    db
+      .select({
+        inactiveCount: sql<number>`count(*) filter (where ${couponImportRows.metadata}->>'importStatus' = 'INACTIVE')`,
+      })
+      .from(couponImportRows)
+      .where(
+        and(
+          eq(couponImportRows.importId, importId),
+          eq(couponImportRows.isValid, true),
+        ),
+      ),
   ]);
+
+  const inactiveCount = Number(statusSplitRow[0]?.inactiveCount ?? 0);
+  const activeCount = Math.max(0, importRows.validRows - inactiveCount);
+
+  const mapRowStatus = (row: {
+    rowNumber: number;
+    couponNumber: string;
+    holderName: string | null;
+    blockKey: string | null;
+    metadata: Record<string, unknown> | null;
+  }) => ({
+    rowNumber: row.rowNumber,
+    couponNumber: row.couponNumber,
+    holderName: row.holderName,
+    blockKey: row.blockKey,
+    couponStatus:
+      row.metadata?.importStatus === "INACTIVE"
+        ? ("INACTIVE" as const)
+        : ("ACTIVE" as const),
+  });
+
   const rawErrorCounts = importRows.validationReport?.errorCounts;
   const errorCounts =
     rawErrorCounts && typeof rawErrorCounts === "object"
@@ -91,10 +171,15 @@ export async function GET(_request: Request, { params }: RouteContext) {
     status: importRows.status,
     totalRows: importRows.totalRows,
     validRows: importRows.validRows,
+    activeRows: activeCount,
+    inactiveRows: inactiveCount,
+    firstCoupon: firstValidRow[0]?.couponNumber ?? null,
+    lastCoupon: lastValidRow[0]?.couponNumber ?? null,
     invalidRows: importRows.invalidRows,
     errorCounts,
     validationReport: importRows.validationReport,
-    validPreview: validRows,
+    validPreview: validRows.map(mapRowStatus),
+    inactivePreview: inactiveSampleRows.map(mapRowStatus),
     invalidPreview: invalidRows,
   });
 }

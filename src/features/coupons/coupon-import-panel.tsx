@@ -30,7 +30,10 @@ type ImportPreview = ImportListItem & {
   status: string;
   activeRows?: number;
   inactiveRows?: number;
+  firstCoupon?: string | null;
+  lastCoupon?: string | null;
   validPreview: PreviewRow[];
+  inactivePreview?: PreviewRow[];
   invalidPreview: PreviewRow[];
   errorCounts?: Record<string, number>;
 };
@@ -47,8 +50,11 @@ type ApiResult = {
   validRows?: number;
   activeRows?: number;
   inactiveRows?: number;
+  firstCoupon?: string | null;
+  lastCoupon?: string | null;
   invalidRows?: number;
   validPreview?: PreviewRow[];
+  inactivePreview?: PreviewRow[];
   invalidPreview?: PreviewRow[];
   errorCounts?: Record<string, number>;
   importedRows?: number;
@@ -84,8 +90,11 @@ const apiResultSchema = z.object({
   validRows: z.number().optional(),
   activeRows: z.number().optional(),
   inactiveRows: z.number().optional(),
+  firstCoupon: z.string().nullable().optional(),
+  lastCoupon: z.string().nullable().optional(),
   invalidRows: z.number().optional(),
   validPreview: z.array(previewRowSchema).optional(),
+  inactivePreview: z.array(previewRowSchema).optional(),
   invalidPreview: z.array(previewRowSchema).optional(),
   errorCounts: z.record(z.string(), z.number()).optional(),
   importedRows: z.number().optional(),
@@ -279,8 +288,11 @@ export function CouponImportPanel({
         validRows: result.validRows ?? 0,
         activeRows: result.activeRows,
         inactiveRows: result.inactiveRows,
+        firstCoupon: result.firstCoupon ?? null,
+        lastCoupon: result.lastCoupon ?? null,
         invalidRows: result.invalidRows ?? 0,
         validPreview: result.validPreview ?? [],
+        inactivePreview: result.inactivePreview ?? [],
         invalidPreview: result.invalidPreview ?? [],
         errorCounts: result.errorCounts,
       });
@@ -314,8 +326,13 @@ export function CouponImportPanel({
         status: String(result.status ?? ""),
         totalRows: Number(result.totalRows ?? 0),
         validRows: Number(result.validRows ?? 0),
+        activeRows: result.activeRows,
+        inactiveRows: result.inactiveRows,
+        firstCoupon: result.firstCoupon ?? null,
+        lastCoupon: result.lastCoupon ?? null,
         invalidRows: Number(result.invalidRows ?? 0),
         validPreview: result.validPreview ?? [],
+        inactivePreview: result.inactivePreview ?? [],
         invalidPreview: result.invalidPreview ?? [],
       });
       setHeaders([]);
@@ -566,10 +583,13 @@ export function CouponImportPanel({
         </div>
       )}
 
-      {recentImports.length > 0 && canEdit && (
-        <div className="coupon-import-resume">
-          <h3>Preview tersimpan</h3>
-          {recentImports.map((item) => (
+      {recentImports.filter((item) => item.id !== preview?.importId).length > 0 &&
+        canEdit && (
+          <div className="coupon-import-resume">
+            <h3>Preview tersimpan</h3>
+            {recentImports
+              .filter((item) => item.id !== preview?.importId)
+              .map((item) => (
             <div className="coupon-import-history-row" key={item.id}>
               <span>
                 <strong>{item.filename}</strong>
@@ -632,8 +652,46 @@ export function CouponImportPanel({
                 ))}
               </ul>
             )}
+          {preview.firstCoupon && preview.lastCoupon && (
+            <div className="poka-formula-pill">
+              <span>
+                Rentang kupon valid:{" "}
+                <strong>
+                  {preview.firstCoupon} s/d {preview.lastCoupon}
+                </strong>{" "}
+                ({preview.validRows.toLocaleString("id-ID")} kupon siap disimpan).
+                Kolom Blok dapat diisi otomatis lewat tab{" "}
+                <strong>Bagi Blok Otomatis</strong> setelah konfirmasi.
+              </span>
+            </div>
+          )}
           {preview.validPreview.length > 0 && (
-            <PreviewTable rows={preview.validPreview} showErrors={false} />
+            <>
+              <PreviewTable rows={preview.validPreview} showErrors={false} />
+              {preview.validRows > preview.validPreview.length && (
+                <small className="manual-save-hint">
+                  Menampilkan {preview.validPreview.length} sampel pertama dari{" "}
+                  <strong>{preview.validRows.toLocaleString("id-ID")}</strong>{" "}
+                  kupon valid (+
+                  {(
+                    preview.validRows - preview.validPreview.length
+                  ).toLocaleString("id-ID")}{" "}
+                  kupon lainnya siap diimport).
+                </small>
+              )}
+            </>
+          )}
+          {preview.inactivePreview && preview.inactivePreview.length > 0 && (
+            <>
+              <h4>
+                Sampel Kupon Nonaktif / Tidak Terjual (
+                {(preview.inactiveRows ?? preview.inactivePreview.length).toLocaleString(
+                  "id-ID",
+                )}{" "}
+                kupon)
+              </h4>
+              <PreviewTable rows={preview.inactivePreview} showErrors={false} />
+            </>
           )}
           {preview.invalidPreview.length > 0 && (
             <>
@@ -702,16 +760,31 @@ function PreviewTable({
             <th>BARIS</th>
             <th>NOMOR KUPON</th>
             <th>NAMA</th>
+            <th>STATUS</th>
             <th>BLOK</th>
             {showErrors && <th>VALIDASI</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.rowNumber}>
+            <tr key={`${row.rowNumber}-${row.couponNumber}`}>
               <td>{row.rowNumber}</td>
-              <td>{row.couponNumber || "—"}</td>
+              <td>
+                <strong>{row.couponNumber || "—"}</strong>
+              </td>
               <td>{row.holderName || "—"}</td>
+              <td>
+                <span
+                  className={`status-pill ${
+                    row.couponStatus === "INACTIVE"
+                      ? "status-draft"
+                      : "status-active"
+                  }`}
+                >
+                  <span />
+                  {row.couponStatus === "INACTIVE" ? "Nonaktif" : "Aktif"}
+                </span>
+              </td>
               <td>{row.blockKey || "—"}</td>
               {showErrors && <td>{row.errors?.join(" ") || "—"}</td>}
             </tr>
