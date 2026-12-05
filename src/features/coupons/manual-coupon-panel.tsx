@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { MAX_MANUAL_COUPONS } from "./manual-generate";
 
 type Mode = "range" | "list";
 type BlockMode = "none" | "fixed" | "size";
@@ -42,6 +43,91 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Poka-Yoke live validation & instant range estimation before submission
+  const rangeCheck = useMemo(() => {
+    if (mode !== "range") {
+      return { valid: listText.trim().length > 0, error: null, estimate: null };
+    }
+    const start = Number(startNumber);
+    const stepVal = Number(step);
+    const padVal = Number(padLength);
+    if (!startNumber.trim() || !Number.isInteger(start) || start < 0) {
+      return { valid: false, error: "Nomor awal harus bilangan bulat ≥ 0.", estimate: null };
+    }
+    if (!Number.isInteger(stepVal) || stepVal < 1 || stepVal > 1000) {
+      return { valid: false, error: "Kelipatan (step) harus antara 1 s/d 1.000.", estimate: null };
+    }
+    if (!Number.isInteger(padVal) || padVal < 0 || padVal > 12) {
+      return { valid: false, error: "Panjang digit harus antara 0 s/d 12.", estimate: null };
+    }
+
+    let count = 0;
+    let lastNum = start;
+    if (rangeBy === "quantity") {
+      const qty = Number(quantity);
+      if (!quantity.trim() || !Number.isInteger(qty) || qty < 1) {
+        return { valid: false, error: "Jumlah kupon minimal 1.", estimate: null };
+      }
+      if (qty > MAX_MANUAL_COUPONS) {
+        return {
+          valid: false,
+          error: `Maksimal ${MAX_MANUAL_COUPONS.toLocaleString("id-ID")} kupon per proses.`,
+          estimate: null,
+        };
+      }
+      count = qty;
+      lastNum = start + (qty - 1) * stepVal;
+    } else {
+      const end = Number(endNumber);
+      if (!endNumber.trim() || !Number.isInteger(end) || end < 0) {
+        return { valid: false, error: "Isi nomor akhir dengan bilangan bulat ≥ 0.", estimate: null };
+      }
+      if (end < start) {
+        return {
+          valid: false,
+          error: `Nomor akhir (${end}) tidak boleh lebih kecil dari nomor awal (${start}).`,
+          estimate: null,
+        };
+      }
+      count = Math.floor((end - start) / stepVal) + 1;
+      if (count > MAX_MANUAL_COUPONS) {
+        return {
+          valid: false,
+          error: `Rentang menghasilkan ${count.toLocaleString("id-ID")} kupon (maksimal ${MAX_MANUAL_COUPONS.toLocaleString("id-ID")} per proses).`,
+          estimate: null,
+        };
+      }
+      lastNum = start + (count - 1) * stepVal;
+    }
+
+    if (blockMode === "size") {
+      const bSize = Number(blockSize);
+      if (!blockSize.trim() || !Number.isInteger(bSize) || bSize < 1) {
+        return { valid: false, error: "Kupon per blok harus minimal 1.", estimate: null };
+      }
+    }
+
+    const fmt = (n: number) => `${prefix}${String(n).padStart(padVal, "0")}${suffix}`;
+    return {
+      valid: true,
+      error: null,
+      estimate: `${count.toLocaleString("id-ID")} kupon (${fmt(start)} s/d ${fmt(lastNum)})`,
+    };
+  }, [
+    mode,
+    listText,
+    startNumber,
+    step,
+    padLength,
+    rangeBy,
+    quantity,
+    endNumber,
+    blockMode,
+    blockSize,
+    prefix,
+    suffix,
+  ]);
 
   function buildInput() {
     const block =
@@ -172,9 +258,14 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
             <label className="form-field">
               Jumlah kupon
               <input
+                inputMode="numeric"
+                max={MAX_MANUAL_COUPONS}
                 min={1}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={(e) =>
+                  setQuantity(e.target.value.replace(/[^\d]/g, ""))
+                }
                 required
+                step={1}
                 type="number"
                 value={quantity}
               />
@@ -183,9 +274,13 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
             <label className="form-field">
               Nomor akhir
               <input
-                min={0}
-                onChange={(e) => setEndNumber(e.target.value)}
+                inputMode="numeric"
+                min={Math.max(0, Number(startNumber) || 0)}
+                onChange={(e) =>
+                  setEndNumber(e.target.value.replace(/[^\d]/g, ""))
+                }
                 required
+                step={1}
                 type="number"
                 value={endNumber}
               />
@@ -337,6 +432,18 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
         </div>
       )}
 
+      {rangeCheck.estimate && !preview && (
+        <div className="poka-formula-pill">
+          <span>Estimasi hasil: <strong>{rangeCheck.estimate}</strong></span>
+        </div>
+      )}
+
+      {rangeCheck.error && (
+        <p className="form-error" role="alert">
+          {rangeCheck.error}
+        </p>
+      )}
+
       {error && !preview?.duplicateCount && (
         <p className="form-error" role="alert">
           {error}
@@ -345,7 +452,11 @@ export function ManualCouponPanel({ eventId, canEdit }: Props) {
       {success && <p className="form-success">{success}</p>}
 
       <div className="coupon-import-actions">
-        <button className="button button-quiet" disabled={busy} type="submit">
+        <button
+          className="button button-quiet"
+          disabled={busy || !rangeCheck.valid}
+          type="submit"
+        >
           {busy ? "Memproses..." : "Pratinjau"}
         </button>
         <button

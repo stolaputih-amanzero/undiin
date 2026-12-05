@@ -9854,3 +9854,254 @@ textarea:focus-visible {
   color: #b45309;
 }
 
+/* ==========================================================================
+   POKA-YOKE COUPON POOL, UNSOLD RANGE & AUTO-BLOCK UI
+   ========================================================================== */
+
+.poka-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.poka-summary-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.poka-summary-stat span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.poka-summary-stat strong {
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.poka-summary-stat.stat-active {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+}
+
+.poka-summary-stat.stat-active strong {
+  color: #047857;
+}
+
+.poka-summary-stat.stat-inactive {
+  border-color: #fed7aa;
+  background: #fff7ed;
+}
+
+.poka-summary-stat.stat-inactive strong {
+  color: #c2410c;
+}
+
+.poka-panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.poka-helper-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 12.5px;
+}
+
+.poka-helper-strip code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.poka-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.poka-autoblock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.poka-block-input-field {
+  min-width: 180px;
+  max-width: 240px;
+}
+
+.poka-recommend-btn {
+  height: 38px;
+}
+
+.poka-formula-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.poka-inline-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.poka-inline-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid #6ee7b7;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.poka-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.poka-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+}
+
+.poka-preview-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.poka-preview-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.poka-preview-metrics span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.poka-preview-metrics strong {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.poka-preview-sample,
+.poka-preview-note {
+  margin: 0;
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.poka-danger-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.poka-block-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 8px;
+}
+
+.poka-block-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.poka-block-chip strong {
+  color: #4338ca;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.poka-block-chip span {
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.poka-block-chip small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.poka-block-chip-more {
+  border-style: dashed;
+  background: #f1f5f9;
+}
+
+
