@@ -1,4 +1,4 @@
-import { isHybridBlockStrategy } from "./draw-strategy";
+import { getHybridCategories, isHybridBlockStrategy } from "./draw-strategy";
 
 export type EventReadinessInput = {
   title: string;
@@ -18,10 +18,18 @@ export type EventReadinessInput = {
   blockStrategy: unknown;
 };
 
+export type ReadinessTarget =
+  | "settings"
+  | "coupons"
+  | "coupons-blocks"
+  | "prizes";
+
 export type ReadinessCheck = {
   label: string;
   ready: boolean;
   detail: string;
+  target: ReadinessTarget;
+  actionLabel: string;
 };
 
 export function getEventReadiness(input: EventReadinessInput) {
@@ -47,16 +55,51 @@ export function getEventReadiness(input: EventReadinessInput) {
     (total, prize) => total + prize.slotCount,
     0,
   );
-  const hybridAppliesToPrize = input.activePrizeOrders.some(
-    ({ category }) => category?.trim().toUpperCase() === "HIBURAN",
+  const hybridCategorySet = new Set(getHybridCategories(input.blockStrategy));
+  const hybridAppliesToPrize = input.activePrizeOrders.some(({ category }) =>
+    hybridCategorySet.has((category ?? "").trim().toUpperCase()),
   );
+  const strategyPolicyValid = isHybridBlockStrategy(input.blockStrategy);
   const strategyIsValid =
     input.drawStrategy === "RANDOM" ||
     (input.drawStrategy === "HYBRID" &&
-      isHybridBlockStrategy(input.blockStrategy) &&
+      strategyPolicyValid &&
       hybridAppliesToPrize &&
       input.unassignedCouponCount === 0 &&
       input.activeBlockCount >= 2);
+
+  let strategyDetail = "Pilih strategi undian dan lengkapi kebijakan blok.";
+  let strategyTarget: ReadinessTarget = "settings";
+  let strategyAction = "Atur Strategi";
+
+  if (input.drawStrategy === "HYBRID" && strategyIsValid) {
+    strategyDetail = `Hybrid aktif (${input.activeBlockCount} blok seimbang untuk kategori ${[...hybridCategorySet].join(", ")}).`;
+    strategyTarget = "coupons-blocks";
+    strategyAction = "Lihat Blok";
+  } else if (input.drawStrategy === "RANDOM") {
+    strategyDetail = "Random menggunakan satu pool kupon eligible.";
+    strategyTarget = "settings";
+    strategyAction = "Ubah Strategi";
+  } else if (input.drawStrategy === "HYBRID") {
+    if (!strategyPolicyValid) {
+      strategyDetail = "Kebijakan blok Hybrid belum valid. Simpan ulang strategi di Pengaturan.";
+      strategyTarget = "settings";
+      strategyAction = "Perbaiki Strategi";
+    } else if (!hybridAppliesToPrize) {
+      strategyDetail = `Belum ada hadiah aktif pada kategori Hybrid (${[...hybridCategorySet].join(", ")}).`;
+      strategyTarget = "prizes";
+      strategyAction = "Atur Hadiah";
+    } else if (input.unassignedCouponCount > 0) {
+      strategyDetail = `${input.unassignedCouponCount.toLocaleString("id-ID")} kupon aktif belum memiliki blok. Jalankan Bagi Blok Otomatis.`;
+      strategyTarget = "coupons-blocks";
+      strategyAction = "Bagi Blok Otomatis";
+    } else if (input.activeBlockCount < 2) {
+      strategyDetail = `Baru ada ${input.activeBlockCount} blok aktif (minimal 2 blok untuk strategi Hybrid).`;
+      strategyTarget = "coupons-blocks";
+      strategyAction = "Bagi Blok Otomatis";
+    }
+  }
+
   const checks: ReadinessCheck[] = [
     {
       label: "Nama acara",
@@ -65,24 +108,34 @@ export function getEventReadiness(input: EventReadinessInput) {
         input.title.trim().length >= 2
           ? "Nama acara sudah diatur."
           : "Nama acara wajib diisi.",
+      target: "settings",
+      actionLabel: input.title.trim().length >= 2 ? "Edit Info" : "Isi Nama",
     },
     {
       label: "Kupon",
       ready: input.couponCount > 0 && input.unresolvedImportCount === 0,
       detail:
         input.couponCount > 0 && input.unresolvedImportCount === 0
-          ? `${input.couponCount} kupon tersedia dan seluruh proses import selesai.`
+          ? `${input.couponCount.toLocaleString("id-ID")} kupon aktif siap diundi dan seluruh proses import selesai.`
           : input.unresolvedImportCount > 0
-            ? "Selesaikan atau batalkan seluruh proses import yang belum selesai."
-            : "Import kupon sebelum acara dikunci.",
+            ? `Ada ${input.unresolvedImportCount} proses import kupon yang belum dikonfirmasi atau dibatalkan.`
+            : "Belum ada kupon aktif. Import atau buat kupon sebelum acara dikunci.",
+      target: "coupons",
+      actionLabel:
+        input.couponCount > 0 && input.unresolvedImportCount === 0
+          ? "Lihat Kupon"
+          : "Kelola Kupon",
     },
     {
       label: "Hadiah aktif",
       ready: input.activePrizeOrders.length > 0,
       detail:
         input.activePrizeOrders.length > 0
-          ? `${input.activePrizeOrders.length} hadiah aktif · ${activeSlotCount} slot.`
+          ? `${input.activePrizeOrders.length} hadiah aktif · ${activeSlotCount.toLocaleString("id-ID")} slot.`
           : "Tambahkan setidaknya satu hadiah aktif.",
+      target: "prizes",
+      actionLabel:
+        input.activePrizeOrders.length > 0 ? "Lihat Hadiah" : "Tambah Hadiah",
     },
     {
       label: "Konfigurasi hadiah",
@@ -90,6 +143,8 @@ export function getEventReadiness(input: EventReadinessInput) {
       detail: prizeConfigurationIsValid
         ? "Tier dan jumlah slot hadiah valid."
         : "Setiap hadiah aktif harus memiliki tier positif dan 1–25.000 slot.",
+      target: "prizes",
+      actionLabel: prizeConfigurationIsValid ? "Lihat Hadiah" : "Perbaiki Hadiah",
     },
     {
       label: "Urutan hadiah",
@@ -97,6 +152,8 @@ export function getEventReadiness(input: EventReadinessInput) {
       detail: drawOrderIsValid
         ? "Urutan hadiah aktif valid dan tidak duplikat."
         : "Setiap hadiah aktif harus memiliki urutan positif yang unik.",
+      target: "prizes",
+      actionLabel: drawOrderIsValid ? "Lihat Urutan" : "Atur Urutan",
     },
     {
       label: "Kebijakan pemenang",
@@ -107,18 +164,15 @@ export function getEventReadiness(input: EventReadinessInput) {
             ? "Pemenang boleh menang lebih dari sekali."
             : "Pemenang tidak boleh menang ulang."
           : "Atur kebijakan pemenang.",
+      target: "settings",
+      actionLabel: "Atur Kebijakan",
     },
     {
       label: "Strategi undian",
       ready: strategyIsValid,
-      detail:
-        input.drawStrategy === "HYBRID" && strategyIsValid
-          ? "Hybrid untuk hadiah Hiburan; kupon aktif terbagi ke minimal dua blok."
-          : input.drawStrategy === "RANDOM"
-            ? "Random menggunakan satu pool kupon eligible."
-            : input.drawStrategy === "HYBRID"
-              ? "Hybrid memerlukan hadiah aktif kategori Hiburan, minimal dua blok, dan semua kupon aktif memiliki blok."
-              : "Pilih strategi undian dan lengkapi kebijakan blok.",
+      detail: strategyDetail,
+      target: strategyTarget,
+      actionLabel: strategyAction,
     },
   ];
 

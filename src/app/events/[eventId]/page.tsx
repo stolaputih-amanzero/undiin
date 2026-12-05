@@ -224,21 +224,63 @@ export default async function EventOverviewPage({ params }: Props) {
               {readinessStatusLabel}
             </span>
           </div>
-          <ul className="readiness-checklist">
-            {readiness.checks.map((check) => (
-              <li key={check.label}>
-                <span
-                  aria-label={check.ready ? "Selesai" : "Belum"}
-                  className={`readiness-check ${check.ready ? "complete" : ""}`}
-                >
-                  {check.ready ? "✓" : "!"}
-                </span>
+
+          {!readiness.isReady && (
+            <div className="readiness-pending-banner" role="status">
+              <div>
+                <strong>
+                  {readiness.checks.filter((c) => !c.ready).length} syarat
+                  belum terpenuhi:
+                </strong>{" "}
                 <span>
-                  <strong>{check.label}</strong>
-                  <small>{check.detail}</small>
+                  Klik item bertanda kuning di bawah untuk langsung menuju
+                  halaman pengaturannya.
                 </span>
-              </li>
-            ))}
+              </div>
+            </div>
+          )}
+
+          <ul className="readiness-checklist">
+            {[
+              ...readiness.checks.filter((c) => !c.ready),
+              ...readiness.checks.filter((c) => c.ready),
+            ].map((check) => {
+              const href =
+                check.target === "coupons-blocks"
+                  ? `/events/${event.id}/coupons?tab=blocks`
+                  : check.target === "coupons"
+                    ? `/events/${event.id}/coupons`
+                    : check.target === "prizes"
+                      ? `/events/${event.id}/prizes`
+                      : `/events/${event.id}/settings`;
+
+              return (
+                <li
+                  className={check.ready ? "readiness-row-done" : "readiness-row-pending"}
+                  key={check.label}
+                >
+                  <Link className="readiness-row-link" href={href}>
+                    <span
+                      aria-label={check.ready ? "Selesai" : "Belum"}
+                      className={`readiness-check ${check.ready ? "complete" : ""}`}
+                    >
+                      {check.ready ? "✓" : "!"}
+                    </span>
+                    <span className="readiness-row-copy">
+                      <strong>{check.label}</strong>
+                      <small>{check.detail}</small>
+                    </span>
+                    <span
+                      className={`readiness-row-action ${
+                        check.ready ? "done" : "pending"
+                      }`}
+                    >
+                      {check.actionLabel} →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           <LockEventForm canLock={readiness.isReady} eventId={event.id} />
         </section>

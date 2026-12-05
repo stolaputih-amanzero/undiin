@@ -39,6 +39,7 @@ type Props = {
   firstCoupon: string | null;
   lastCoupon: string | null;
   recentImports: PendingImport[];
+  initialTab?: TabId;
 };
 
 export function CouponToolsTabs({
@@ -56,8 +57,9 @@ export function CouponToolsTabs({
   firstCoupon,
   lastCoupon,
   recentImports,
+  initialTab = "import",
 }: Props) {
-  const [activeTab, setActiveTab] = useState<TabId>("import");
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   if (!canEdit) {
     return (

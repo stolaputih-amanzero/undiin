@@ -34,6 +34,7 @@ type Props = {
     status?: string;
     sort?: string;
     dir?: string;
+    tab?: string;
   }>;
 };
 
@@ -237,6 +238,14 @@ export default async function EventCouponsPage({
   const canEdit =
     isAdmin && (event.status === "DRAFT" || event.status === "READY");
 
+  const initialTab =
+    query.tab === "manual" ||
+    query.tab === "unsold" ||
+    query.tab === "blocks" ||
+    query.tab === "import"
+      ? query.tab
+      : "import";
+
   return (
     <AppShell>
       <div className="back-link-wrap">
@@ -295,6 +304,7 @@ export default async function EventCouponsPage({
         hybridCategories={hybridCategories}
         hybridPrizeSlots={hybridPrizeSlots}
         inactiveCount={inactiveCount}
+        initialTab={initialTab}
         lastCoupon={lastCoupon}
         missingBlockCount={missingBlockCount}
         recentImports={pendingImports}
