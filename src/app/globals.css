@@ -11699,6 +11699,53 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
+.winner-correction-modes {
+  display: grid;
+  gap: 6px;
+}
+
+.winner-correction-mode-option {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.winner-correction-mode-option input[type="radio"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.winner-correction-mode-option span {
+  display: grid;
+  gap: 2px;
+}
+
+.winner-correction-mode-option strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.winner-correction-mode-option small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.winner-correction-mode-option.is-selected {
+  border-color: #fda4af;
+  background: #fff1f2;
+}
+
 
 
 

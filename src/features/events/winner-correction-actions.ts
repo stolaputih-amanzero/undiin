@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   auditLogs,
@@ -30,6 +30,8 @@ export async function voidFinalWinner(
   const eventId = formData.get("eventId");
   const winnerId = formData.get("winnerId");
   const reasonValue = formData.get("reason");
+  const modeValue = formData.get("mode");
+  const mode = modeValue === "CANCEL_SLOT" ? "CANCEL_SLOT" : "REDRAW";
 
   if (
     typeof eventId !== "string" ||
@@ -80,9 +82,12 @@ export async function voidFinalWinner(
       .select({
         drawStatus: draws.status,
         sessionId: draws.sessionId,
+        prizeSlotId: draws.prizeSlotId,
         couponNumber: coupons.couponNumber,
         holderName: coupons.holderName,
         prizeName: prizes.name,
+        prizeQuantity: prizes.quantity,
+        prizeStatus: prizes.status,
         slotNumber: prizeSlots.slotNumber,
       })
       .from(draws)
@@ -96,7 +101,7 @@ export async function voidFinalWinner(
     }
 
     const now = new Date();
-    if (event.status === "COMPLETED") {
+    if (mode === "REDRAW" && event.status === "COMPLETED") {
       const [session] = await tx
         .select({ id: drawSessions.id, status: drawSessions.status })
         .from(drawSessions)
@@ -120,7 +125,47 @@ export async function voidFinalWinner(
       .returning({ id: winners.id });
     if (!voided) return { kind: "ALREADY_CORRECTED" } as const;
 
-    if (event.status === "COMPLETED") {
+    let remainingSlotCount: number | null = null;
+    let nextPrizeStatus: string = detail.prizeStatus;
+
+    if (mode === "CANCEL_SLOT") {
+      if (detail.prizeSlotId) {
+        await tx
+          .select({ id: prizes.id })
+          .from(prizes)
+          .where(eq(prizes.id, winner.prizeId))
+          .for("update")
+          .limit(1);
+
+        await tx
+          .update(draws)
+          .set({ prizeSlotId: null })
+          .where(eq(draws.prizeSlotId, detail.prizeSlotId));
+
+        await tx
+          .delete(prizeSlots)
+          .where(eq(prizeSlots.id, detail.prizeSlotId));
+
+        const [remainingRow] = await tx
+          .select({ total: count() })
+          .from(prizeSlots)
+          .where(eq(prizeSlots.prizeId, winner.prizeId));
+        remainingSlotCount = remainingRow?.total ?? 0;
+
+        if (remainingSlotCount === 0) {
+          nextPrizeStatus = "INACTIVE";
+          await tx
+            .update(prizes)
+            .set({ status: "INACTIVE", updatedAt: now })
+            .where(eq(prizes.id, winner.prizeId));
+        } else {
+          await tx
+            .update(prizes)
+            .set({ quantity: remainingSlotCount, updatedAt: now })
+            .where(eq(prizes.id, winner.prizeId));
+        }
+      }
+    } else if (event.status === "COMPLETED") {
       const [reopenedSession] = await tx
         .update(drawSessions)
         .set({ status: "OPEN", endedAt: null })
@@ -167,10 +212,40 @@ export async function voidFinalWinner(
         voidedAt: now.toISOString(),
         reason,
         drawId: winner.drawId,
+        mode,
+        ...(mode === "CANCEL_SLOT"
+          ? { slotRemoved: Boolean(detail.prizeSlotId), remainingSlotCount }
+          : {}),
       },
       reason,
     });
-    if (event.status === "COMPLETED") {
+    if (mode === "CANCEL_SLOT" && detail.prizeSlotId) {
+      await tx.insert(auditLogs).values({
+        eventId: event.id,
+        actorId: actor.id,
+        action: "PRIZE_SLOT_CANCELLED",
+        entityType: "prize",
+        entityId: winner.prizeId,
+        beforeJson: {
+          prizeName: detail.prizeName,
+          quantity: detail.prizeQuantity,
+          status: detail.prizeStatus,
+          slotNumber: detail.slotNumber,
+          winnerId: winner.id,
+        },
+        afterJson: {
+          prizeName: detail.prizeName,
+          quantity:
+            remainingSlotCount !== null && remainingSlotCount > 0
+              ? remainingSlotCount
+              : detail.prizeQuantity,
+          status: nextPrizeStatus,
+          removedSlotNumber: detail.slotNumber,
+          remainingSlotCount,
+        },
+        reason,
+      });
+    } else if (mode === "REDRAW" && event.status === "COMPLETED") {
       await tx.insert(auditLogs).values({
         eventId: event.id,
         actorId: actor.id,
@@ -188,7 +263,7 @@ export async function voidFinalWinner(
         reason,
       });
     }
-    return { kind: "VOIDED" } as const;
+    return { kind: "VOIDED", mode } as const;
   });
 
   if (outcome.kind === "NOT_FOUND") {
@@ -210,6 +285,7 @@ export async function voidFinalWinner(
     return { error: "Draw terkait tidak berstatus final; koreksi dibatalkan." };
   }
 
+  revalidatePath(`/events/${eventId}`);
   revalidatePath(`/events/${eventId}/results`);
   revalidatePath(`/events/${eventId}/results/print`);
   revalidatePath(`/api/events/${eventId}/results`);
@@ -218,6 +294,8 @@ export async function voidFinalWinner(
   revalidatePath(`/presentation/${eventId}`);
   return {
     success:
-      "Pemenang dibatalkan. Slot hadiah dibuka kembali untuk undian ulang.",
+      outcome.mode === "CANCEL_SLOT"
+        ? "Pemenang dibatalkan dan slot hadiah ditutup permanen (tanpa undian ulang)."
+        : "Pemenang dibatalkan. Slot hadiah dibuka kembali untuk undian ulang.",
   };
 }
