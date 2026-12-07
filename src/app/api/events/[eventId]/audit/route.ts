@@ -1,5 +1,11 @@
 import { desc, eq } from "drizzle-orm";
 import { auditLogs, events, users } from "@/db/schema";
+import {
+  getAuditExportFilename,
+  serializeAuditCsv,
+  serializeAuditPdf,
+  serializeAuditXlsx,
+} from "@/features/events/audit-export";
 import { requireRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 
@@ -8,16 +14,10 @@ type RouteContext = {
 };
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const xlsxContentType =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-function escapeCsvCell(value: unknown): string {
-  let text = value == null ? "" : String(value);
-  if (/^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(text)) {
-    text = `'${text}`;
-  }
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   try {
     await requireRole([
       "SUPER_ADMIN",
@@ -35,9 +35,21 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json({ error: "ID acara tidak valid." }, { status: 400 });
   }
 
+  const formatParam = new URL(request.url).searchParams.get("format") ?? "csv";
+  if (
+    formatParam !== "csv" &&
+    formatParam !== "xlsx" &&
+    formatParam !== "pdf"
+  ) {
+    return Response.json(
+      { error: "Format ekspor harus CSV, XLSX, atau PDF." },
+      { status: 400 },
+    );
+  }
+
   const [eventRows, rows] = await Promise.all([
     db
-      .select({ id: events.id, title: events.title })
+      .select({ id: events.id, title: events.title, status: events.status })
       .from(events)
       .where(eq(events.id, eventId))
       .limit(1),
@@ -66,54 +78,37 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json({ error: "Acara tidak ditemukan." }, { status: 404 });
   }
 
-  const headers = [
-    "Audit ID",
-    "Waktu (WIB)",
-    "Aksi",
-    "Tipe Entitas",
-    "ID Entitas",
-    "Aktor",
-    "Role Aktor",
-    "Alasan / Catatan",
-    "Before JSON",
-    "After JSON",
-  ];
+  const filename = getAuditExportFilename(event.title, formatParam);
 
-  const lines = [
-    headers.map(escapeCsvCell).join(","),
-    ...rows.map((row) =>
-      [
-        row.id,
-        new Intl.DateTimeFormat("id-ID", {
-          dateStyle: "medium",
-          timeStyle: "medium",
-          timeZone: "Asia/Jakarta",
-        }).format(row.createdAt),
-        row.action,
-        row.entityType,
-        row.entityId ?? "",
-        row.actorName ?? "Sistem",
-        row.actorRole ?? "",
-        row.reason ?? "",
-        row.beforeJson ? JSON.stringify(row.beforeJson) : "",
-        row.afterJson ? JSON.stringify(row.afterJson) : "",
-      ]
-        .map(escapeCsvCell)
-        .join(","),
-    ),
-  ];
+  if (formatParam === "pdf") {
+    const pdfBuffer = serializeAuditPdf(event, rows);
+    return new Response(new Uint8Array(pdfBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
 
-  const slug = event.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
+  if (formatParam === "xlsx") {
+    const xlsxBuffer = await serializeAuditXlsx(event, rows);
+    return new Response(new Uint8Array(xlsxBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": xlsxContentType,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
 
-  return new Response(`\uFEFF${lines.join("\r\n")}`, {
+  return new Response(serializeAuditCsv(rows), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="audit-trail-${slug || "event"}.csv"`,
+      "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "no-store",
     },
   });

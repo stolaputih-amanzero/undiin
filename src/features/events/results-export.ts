@@ -34,7 +34,8 @@ export async function getCanonicalEventResults(eventId: string) {
   const results = await getEventResults(eventId);
   if (!results) return null;
 
-  const { event, winners, rejectedDraws, prizes, summary } = results;
+  const { event, winners, rejectedDraws, winnerCorrections, prizes, summary } =
+    results;
   const finalizedRows = winners.map((winner) => ({
     prize: winner.prizeName,
     slot: winner.slotNumber,
@@ -61,6 +62,41 @@ export async function getCanonicalEventResults(eventId: string) {
     rejectionCode: draw.rejectionCode,
     rejectionReason: draw.rejectionReason,
   }));
+  const voidedWinners = winnerCorrections.map((correction) => {
+    const before = correction.beforeJson ?? {};
+    const after = correction.afterJson ?? {};
+    const mode = after.mode === "CANCEL_SLOT" ? "CANCEL_SLOT" : "REDRAW";
+    return {
+      prize: typeof before.prizeName === "string" ? before.prizeName : "—",
+      slot: typeof before.slotNumber === "number" ? before.slotNumber : null,
+      couponNumber:
+        typeof before.couponNumber === "string" ? before.couponNumber : "—",
+      participant:
+        typeof before.holderName === "string" ? before.holderName : null,
+      mode: mode as "CANCEL_SLOT" | "REDRAW",
+      modeLabel:
+        mode === "CANCEL_SLOT"
+          ? "Dibatalkan (tanpa undian ulang)"
+          : "Dibatalkan (undi ulang)",
+      reason: correction.reason ?? null,
+      actorName: correction.actorName ?? null,
+      voidedAt: correction.createdAt,
+    };
+  });
+  const voidedDrawRows = voidedWinners.map((item) => ({
+    prize: item.prize,
+    slot: item.slot,
+    couponNumber: item.couponNumber,
+    participant: item.participant,
+    photoUrl: null,
+    strategy: null,
+    selectedBlock: null,
+    status: "VOID" as const,
+    finalizedAt: item.voidedAt,
+    rejectionCode:
+      item.mode === "CANCEL_SLOT" ? "VOID_CANCEL_SLOT" : "VOID_REDRAW",
+    rejectionReason: item.reason,
+  }));
 
   const { presentationToken: _omittedToken, ...exportableEvent } = event;
   void _omittedToken;
@@ -78,7 +114,8 @@ export async function getCanonicalEventResults(eventId: string) {
     })),
     winners: finalizedRows,
     rejectedDraws: rejectedRows,
-    draws: [...finalizedRows, ...rejectedRows],
+    voidedWinners,
+    draws: [...finalizedRows, ...rejectedRows, ...voidedDrawRows],
   };
 }
 
@@ -123,6 +160,7 @@ export async function serializeResultsXlsx(data: CanonicalEventResults) {
     ["Total Slot", data.summary.totalSlots],
     ["Hadiah Selesai", data.summary.completedPrizes],
     ["Total Pemenang Final", data.summary.totalWinners],
+    ["Total Pembatalan Pemenang", data.voidedWinners.length],
     ["Slot Tersisa", data.summary.remainingSlots],
   ]);
   summarySheet.getColumn(1).width = 28;
@@ -168,7 +206,20 @@ export async function serializeResultsXlsx(data: CanonicalEventResults) {
   ];
   rejectedSheet.addRows(data.rejectedDraws);
 
-  for (const sheet of [winnerSheet, prizeSheet, rejectedSheet]) {
+  const voidedSheet = workbook.addWorksheet("Pembatalan Pemenang");
+  voidedSheet.columns = [
+    { header: "Hadiah", key: "prize", width: 28 },
+    { header: "Slot", key: "slot", width: 10 },
+    { header: "Nomor Kupon", key: "couponNumber", width: 20 },
+    { header: "Nama Peserta", key: "participant", width: 28 },
+    { header: "Mode Pembatalan", key: "modeLabel", width: 30 },
+    { header: "Alasan Pembatalan", key: "reason", width: 42 },
+    { header: "Dicatat Oleh", key: "actorName", width: 22 },
+    { header: "Waktu Pembatalan", key: "voidedAt", width: 24 },
+  ];
+  voidedSheet.addRows(data.voidedWinners);
+
+  for (const sheet of [winnerSheet, prizeSheet, rejectedSheet, voidedSheet]) {
     sheet.views = [{ state: "frozen", ySplit: 1 }];
     sheet.autoFilter = {
       from: { row: 1, column: 1 },
@@ -183,6 +234,7 @@ export async function serializeResultsXlsx(data: CanonicalEventResults) {
   }
 
   winnerSheet.getColumn("finalizedAt").numFmt = "dd mmmm yyyy hh:mm";
+  voidedSheet.getColumn("voidedAt").numFmt = "dd mmmm yyyy hh:mm";
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

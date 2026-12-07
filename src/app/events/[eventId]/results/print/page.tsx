@@ -99,6 +99,12 @@ export default async function PrintableEventResultsPage({ params }: Props) {
                 <dt>Total pemenang</dt>
                 <dd>{data.summary.totalWinners}</dd>
               </div>
+              {data.voidedWinners.length > 0 && (
+                <div>
+                  <dt>Total pembatalan</dt>
+                  <dd>{data.voidedWinners.length}</dd>
+                </div>
+              )}
             </dl>
           </section>
 
@@ -151,6 +157,44 @@ export default async function PrintableEventResultsPage({ params }: Props) {
               </table>
             </div>
           </section>
+
+          {data.voidedWinners.length > 0 && (
+            <section className="official-results-section">
+              <h2>PEMBATALAN PEMENANG &amp; KOREKSI HASIL</h2>
+              <div className="official-results-table-wrap">
+                <table className="official-results-table">
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>Hadiah</th>
+                      <th>Slot</th>
+                      <th>Nomor Kupon</th>
+                      <th>Nama Peserta</th>
+                      <th>Status Koreksi</th>
+                      <th>Alasan Pembatalan</th>
+                      <th>Dicatat Oleh</th>
+                      <th>Waktu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.voidedWinners.map((item, index) => (
+                      <tr key={`${item.couponNumber}-${index}`}>
+                        <td>{index + 1}</td>
+                        <td>{item.prize}</td>
+                        <td>{item.slot ?? "—"}</td>
+                        <td>{item.couponNumber}</td>
+                        <td>{item.participant || "—"}</td>
+                        <td>{item.modeLabel}</td>
+                        <td>{item.reason || "—"}</td>
+                        <td>{item.actorName || "—"}</td>
+                        <td>{formatDateTime(item.voidedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <footer className="official-results-footer">
             Dokumen ini dihasilkan dari hasil final sistem.

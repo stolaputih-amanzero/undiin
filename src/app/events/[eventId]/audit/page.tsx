@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { EventSubnav } from "@/components/event-subnav";
 import { auditLogs, events, users } from "@/db/schema";
+import { AUDIT_ACTION_LABELS } from "@/features/events/audit-export";
 import { requirePageRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 
@@ -15,36 +16,7 @@ type Props = {
 
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-const actionLabels: Record<string, string> = {
-  EVENT_CREATED: "Acara Dibuat",
-  EVENT_UPDATED: "Informasi Acara Diperbarui",
-  EVENT_LOCKED: "Acara Dikunci",
-  EVENT_COMPLETED: "Acara Diselesaikan",
-  EVENT_ARCHIVED: "Acara Diarsipkan",
-  EVENT_DUPLICATED: "Acara Diduplikasi",
-  EVENT_THEME_UPDATED: "Tema Panggung Diperbarui",
-  EVENT_LOGO_UPDATED: "Logo Acara Diunggah",
-  EVENT_LOGO_REMOVED: "Logo Acara Dihapus",
-  DRAW_STRATEGY_UPDATED: "Strategi Undian Diubah",
-  ANIMATION_SETTINGS_UPDATED: "Pengaturan Animasi Diubah",
-  PRESENTATION_TOKEN_ROTATED: "Token Proyektor Dirotasi",
-  STAGE_SCENE_UPDATED: "Adegan Panggung Diubah",
-  PRIZE_CREATED: "Hadiah Ditambahkan",
-  PRIZE_UPDATED: "Hadiah Diperbarui",
-  PRIZE_DELETED: "Hadiah Dihapus",
-  COUPONS_IMPORTED: "Kupon Diimpor",
-  COUPONS_GENERATED: "Kupon Dibuat Massal",
-  COUPONS_RESET: "Kupon Direset",
-  DRAW_SESSION_OPENED: "Sesi Undian Dibuka",
-  EVENT_DRAW_STARTED: "Pengundian Dimulai",
-  DRAW_SELECTED: "Nomor Kupon Terpilih",
-  DRAW_CONFIRMED: "Hasil Dikonfirmasi",
-  DRAW_REJECTED: "Hasil Ditolak (Undi Ulang)",
-  WINNER_FINALIZED: "Pemenang Disahkan",
-  WINNER_VOIDED: "Pemenang Dibatalkan (Void)",
-  WINNER_PHOTO_UPDATED: "Foto Pemenang Diunggah",
-  WINNER_PHOTO_REMOVED: "Foto Pemenang Dihapus",
-};
+const actionLabels: Record<string, string> = AUDIT_ACTION_LABELS;
 
 function formatDateTimeWib(date: Date) {
   return (
@@ -147,12 +119,26 @@ export default async function EventAuditPage({ params, searchParams }: Props) {
             koreksi, dan pengesahan pemenang.
           </p>
         </div>
-        <a
-          className="button button-primary"
-          href={`/api/events/${eventId}/audit`}
-        >
-          <ArrowDownToLine size={16} /> Ekspor Audit CSV
-        </a>
+        <div className="results-export-actions">
+          <a
+            className="button button-quiet"
+            href={`/api/events/${eventId}/audit?format=pdf`}
+          >
+            <ArrowDownToLine size={16} /> PDF
+          </a>
+          <a
+            className="button button-quiet"
+            href={`/api/events/${eventId}/audit?format=csv`}
+          >
+            <ArrowDownToLine size={16} /> CSV
+          </a>
+          <a
+            className="button button-primary"
+            href={`/api/events/${eventId}/audit?format=xlsx`}
+          >
+            <ArrowDownToLine size={16} /> XLSX
+          </a>
+        </div>
       </div>
 
       <EventSubnav

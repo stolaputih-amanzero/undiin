@@ -125,6 +125,7 @@ export async function getEventResults(eventId: string) {
         actorName: users.name,
         reason: auditLogs.reason,
         beforeJson: auditLogs.beforeJson,
+        afterJson: auditLogs.afterJson,
         createdAt: auditLogs.createdAt,
       })
       .from(auditLogs)

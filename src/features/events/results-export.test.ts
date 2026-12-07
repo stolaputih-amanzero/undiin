@@ -64,13 +64,42 @@ describe("event result export formatting", () => {
         rejectionReason: "Tidak hadir",
       },
     ],
+    voidedWinners: [
+      {
+        prize: "Hadiah Hiburan",
+        slot: 19,
+        couponNumber: "0706",
+        participant: "LINDA TAROREH",
+        mode: "CANCEL_SLOT" as const,
+        modeLabel: "Dibatalkan (tanpa undian ulang)",
+        reason: "Hadiah hiburan 19 tidak tersedia",
+        actorName: "Panitia",
+        voidedAt: new Date("2026-12-07T14:30:00.000Z"),
+      },
+    ],
     draws: [],
   };
 
   it("quotes CSV values and neutralizes spreadsheet formulas", () => {
     const csv = serializeResultsCsv({
       ...data,
-      draws: [...data.winners, ...data.rejectedDraws],
+      draws: [
+        ...data.winners,
+        ...data.rejectedDraws,
+        ...data.voidedWinners.map((item) => ({
+          prize: item.prize,
+          slot: item.slot,
+          couponNumber: item.couponNumber,
+          participant: item.participant,
+          photoUrl: null,
+          strategy: null,
+          selectedBlock: null,
+          status: "VOID" as const,
+          finalizedAt: item.voidedAt,
+          rejectionCode: "VOID_CANCEL_SLOT",
+          rejectionReason: item.reason,
+        })),
+      ],
     });
     const records = parseCsv(csv, { bom: true });
 
@@ -79,10 +108,12 @@ describe("event result export formatting", () => {
     expect(records[1][5]).toBe(`'\t=HYPERLINK("https://example.test")`);
     expect(records[1][4]).toBe("0007");
     expect(csv).toContain('"REJECTED"');
+    expect(csv).toContain('"VOID"');
+    expect(csv).toContain('"Hadiah hiburan 19 tidak tersedia"');
     expect(csv).toContain('"Blok A"');
   });
 
-  it("creates the four canonical result workbook sheets", async () => {
+  it("creates the five canonical result workbook sheets", async () => {
     const buffer = await serializeResultsXlsx(data);
     const parsed = new ExcelJS.Workbook();
     await parsed.xlsx.load(Uint8Array.from(buffer).buffer);
@@ -92,6 +123,7 @@ describe("event result export formatting", () => {
       "Pemenang",
       "Hadiah",
       "Draw Ditolak",
+      "Pembatalan Pemenang",
     ]);
     expect(parsed.getWorksheet("Pemenang")?.getCell("C2").value).toBe("0007");
     expect(parsed.getWorksheet("Pemenang")?.getCell("A1").value).toBe("Hadiah");
@@ -105,6 +137,10 @@ describe("event result export formatting", () => {
     expect(parsed.getWorksheet("Draw Ditolak")?.getCell("G2").value).toBe(
       "WINNER_ABSENT",
     );
+    expect(parsed.getWorksheet("Pembatalan Pemenang")?.rowCount).toBe(2);
+    expect(
+      parsed.getWorksheet("Pembatalan Pemenang")?.getCell("F2").value,
+    ).toBe("Hadiah hiburan 19 tidak tersedia");
   });
 
   it("produces a stable, safe filename", () => {
